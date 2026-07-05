@@ -4,7 +4,10 @@ use nisaba_engine::models::{AstroScore, DailyTransit, NatalAngles, NatalPosition
 use sqlx::PgPool;
 use std::sync::Arc;
 
-pub async fn fetch_astro_score(pool: Arc<PgPool>, ticker: String) -> Result<Option<AstroScore>, String> {
+pub async fn fetch_astro_score(
+    pool: Arc<PgPool>,
+    ticker: String,
+) -> Result<Option<AstroScore>, String> {
     let today = Utc::now().date_naive();
     sqlx::query_as::<_, AstroScore>(
         "SELECT ticker, score_date, astro_score, astro_label, moon_phase, moon_phase_deg, mercury_rx \
@@ -18,7 +21,10 @@ pub async fn fetch_astro_score(pool: Arc<PgPool>, ticker: String) -> Result<Opti
     .ctx("fetch_astro_score")
 }
 
-pub async fn fetch_natal_chart(pool: Arc<PgPool>, ticker: String) -> Result<Vec<NatalPosition>, String> {
+pub async fn fetch_natal_chart(
+    pool: Arc<PgPool>,
+    ticker: String,
+) -> Result<Vec<NatalPosition>, String> {
     sqlx::query_as::<_, NatalPosition>(
         "SELECT ticker, planet, longitude, sign, degree, retrograde \
          FROM natal_positions WHERE ticker = $1 \
@@ -30,7 +36,10 @@ pub async fn fetch_natal_chart(pool: Arc<PgPool>, ticker: String) -> Result<Vec<
     .ctx("fetch_natal_chart")
 }
 
-pub async fn fetch_natal_angles(pool: Arc<PgPool>, ticker: String) -> Result<Option<NatalAngles>, String> {
+pub async fn fetch_natal_angles(
+    pool: Arc<PgPool>,
+    ticker: String,
+) -> Result<Option<NatalAngles>, String> {
     sqlx::query_as::<_, NatalAngles>(
         "SELECT ticker, ascendant, mc FROM natal_angles WHERE ticker = $1",
     )
@@ -57,8 +66,8 @@ pub async fn fetch_daily_transits(pool: Arc<PgPool>) -> Result<Vec<DailyTransit>
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct RetroEvent {
     pub fetch_date: chrono::NaiveDate,
-    pub planet:     String,
-    pub station:    String, // "Rx" or "D"
+    pub planet: String,
+    pub station: String, // "Rx" or "D"
 }
 
 /// Find retrograde station changes (Rx start / Direct start) within a date range.
@@ -79,7 +88,7 @@ pub async fn fetch_retrograde_events(
          ) sub
          WHERE retrograde IS DISTINCT FROM prev_rx
            AND prev_rx IS NOT NULL
-         ORDER BY fetch_date"
+         ORDER BY fetch_date",
     )
     .bind(start)
     .bind(end)
@@ -88,7 +97,10 @@ pub async fn fetch_retrograde_events(
     .ctx("fetch_retrograde_events")
 }
 
-pub async fn fetch_astro_active_aspects(pool: Arc<PgPool>, ticker: String) -> Result<serde_json::Value, String> {
+pub async fn fetch_astro_active_aspects(
+    pool: Arc<PgPool>,
+    ticker: String,
+) -> Result<serde_json::Value, String> {
     let today = Utc::now().date_naive();
     let raw: Option<serde_json::Value> = sqlx::query_scalar(
         "SELECT active_aspects FROM astro_scores WHERE ticker = $1 AND score_date = $2",
@@ -149,8 +161,8 @@ pub async fn fetch_astro_calendar(
 /// One day of joined price + astro data for backtesting.
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct BacktestDayRow {
-    pub date:        chrono::NaiveDate,
-    pub close:       rust_decimal::Decimal,
+    pub date: chrono::NaiveDate,
+    pub close: rust_decimal::Decimal,
     pub astro_score: f64,
 }
 
@@ -171,4 +183,3 @@ pub async fn fetch_backtest_data(
     .await
     .ctx("fetch_backtest_data")
 }
-

@@ -5,7 +5,9 @@
 use std::sync::Arc;
 
 use nisaba_engine::indicators::{compute_lagrange_score, Indicators};
-use nisaba_engine::models::{AstroScore, MacroIndicator, PriceRow, RssToneScore, SentimentScore, ShortInterest};
+use nisaba_engine::models::{
+    AstroScore, MacroIndicator, PriceRow, RssToneScore, SentimentScore, ShortInterest,
+};
 
 pub async fn compute_all_scores(pool: Arc<sqlx::PgPool>) {
     println!("Computing Lagrange scores for all tickers...");
@@ -24,7 +26,7 @@ pub async fn compute_all_scores(pool: Arc<sqlx::PgPool>) {
          WHERE NOT EXISTS (SELECT 1 FROM tickers t WHERE t.ticker = pd.ticker)
          GROUP BY pd.ticker, cm.company_name
          HAVING COUNT(*) >= 26
-         ON CONFLICT (ticker) DO UPDATE SET scoring_active = true"
+         ON CONFLICT (ticker) DO UPDATE SET scoring_active = true",
     )
     .execute(pool.as_ref())
     .await
@@ -40,7 +42,7 @@ pub async fn compute_all_scores(pool: Arc<sqlx::PgPool>) {
         "SELECT DISTINCT ON (series_id)
              series_id, series_name, obs_date, value
          FROM macro_indicators
-         ORDER BY series_id, obs_date DESC"
+         ORDER BY series_id, obs_date DESC",
     )
     .fetch_all(pool.as_ref())
     .await
@@ -57,7 +59,7 @@ pub async fn compute_all_scores(pool: Arc<sqlx::PgPool>) {
          WHERE t.scoring_active = true
          GROUP BY pd.ticker
          HAVING COUNT(*) >= 26
-         ORDER BY pd.ticker"
+         ORDER BY pd.ticker",
     )
     .fetch_all(pool.as_ref())
     .await
@@ -91,7 +93,7 @@ async fn score_one_ticker(
          FROM price_data
          WHERE ticker = $1
          ORDER BY date DESC
-         LIMIT 200"
+         LIMIT 200",
     )
     .bind(ticker)
     .fetch_all(pool)
@@ -103,7 +105,9 @@ async fn score_one_ticker(
     }
 
     // Build prices array oldest→newest for indicator math
-    let prices: Vec<f32> = rows.iter().rev()
+    let prices: Vec<f32> = rows
+        .iter()
+        .rev()
         .filter_map(|r| r.close.to_string().parse::<f32>().ok())
         .collect();
 
@@ -115,7 +119,7 @@ async fn score_one_ticker(
          FROM sentiment_scores
          WHERE ticker = $1
          ORDER BY fetch_date DESC
-         LIMIT 1"
+         LIMIT 1",
     )
     .bind(ticker)
     .fetch_optional(pool)
@@ -130,7 +134,7 @@ async fn score_one_ticker(
          FROM astro_scores
          WHERE ticker = $1
          ORDER BY score_date DESC
-         LIMIT 1"
+         LIMIT 1",
     )
     .bind(ticker)
     .fetch_optional(pool)
@@ -143,7 +147,7 @@ async fn score_one_ticker(
          FROM short_interest
          WHERE ticker = $1
          ORDER BY settlement_date DESC
-         LIMIT 1"
+         LIMIT 1",
     )
     .bind(ticker)
     .fetch_optional(pool)
@@ -155,7 +159,7 @@ async fn score_one_ticker(
          FROM rss_tone_scores
          WHERE ticker = $1
          ORDER BY score_date DESC
-         LIMIT 1"
+         LIMIT 1",
     )
     .bind(ticker)
     .fetch_optional(pool)
@@ -211,7 +215,7 @@ async fn check_alert_crossing(
     let prev_label: Option<String> = sqlx::query_scalar(
         "SELECT label FROM lagrange_history
          WHERE ticker = $1 AND score_date < $2
-         ORDER BY score_date DESC LIMIT 1"
+         ORDER BY score_date DESC LIMIT 1",
     )
     .bind(ticker)
     .bind(today)
@@ -225,7 +229,7 @@ async fn check_alert_crossing(
     };
 
     let alert_type = match label {
-        "Optimal"    if prev != "Optimal"    => "entered_optimal",
+        "Optimal" if prev != "Optimal" => "entered_optimal",
         "Misaligned" if prev != "Misaligned" => "entered_misaligned",
         _ => return, // No crossing into an extreme zone
     };
@@ -234,7 +238,7 @@ async fn check_alert_crossing(
         "INSERT INTO lagrange_alerts
              (ticker, alert_date, score, label, prev_label, alert_type)
          VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT (ticker, alert_date, alert_type) DO NOTHING"
+         ON CONFLICT (ticker, alert_date, alert_type) DO NOTHING",
     )
     .bind(ticker)
     .bind(today)
@@ -246,9 +250,10 @@ async fn check_alert_crossing(
     .await;
 
     match result {
-        Ok(r) if r.rows_affected() > 0 =>
-            println!("  [ALERT] {ticker}: entered {label} (was {prev}) — score {score:.1}"),
-        Ok(_)  => {} // Already recorded
+        Ok(r) if r.rows_affected() > 0 => {
+            println!("  [ALERT] {ticker}: entered {label} (was {prev}) — score {score:.1}")
+        }
+        Ok(_) => {} // Already recorded
         Err(e) => eprintln!("  [ALERT] Failed to store alert for {ticker}: {e}"),
     }
 }

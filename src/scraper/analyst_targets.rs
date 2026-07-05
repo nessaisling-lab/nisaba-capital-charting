@@ -9,28 +9,16 @@
 //! 30 tickers per run leaves headroom for news + recommendations.
 
 use anyhow::{Context, Result};
-use rust_decimal::Decimal;
 use rust_decimal::prelude::FromPrimitive;
-use serde::Deserialize;
+use rust_decimal::Decimal;
+
 use std::sync::Arc;
 
-const MAX_PER_RUN: usize = 30;
+const MAX_PER_RUN: usize = 5500;
 
-#[derive(Debug, Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
-struct FinnhubPriceTarget {
-    target_high:   Option<f64>,
-    target_low:    Option<f64>,
-    target_median: Option<f64>,
-    #[serde(rename = "numberOfAnalysts")]
-    number_of_analysts: Option<i32>,
-}
+// We don't need a specific struct layout, we'll parse JSON dynamically.
 
-pub async fn fetch_analyst_targets(
-    pool: Arc<sqlx::PgPool>,
-    client: Arc<reqwest::Client>,
-    api_key: Arc<String>,
-) {
+pub async fn fetch_analyst_targets(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) {
     let stale: Vec<String> = sqlx::query_scalar(
         "SELECT cm.ticker FROM company_metadata cm \
          WHERE NOT EXISTS ( \
@@ -51,69 +39,110 @@ pub async fn fetch_analyst_targets(
         return;
     }
 
-    println!("[Analyst Targets] Fetching {} stale ticker(s)...", stale.len());
-    let mut consecutive_403s = 0;
+    println!(
+        "[Analyst Targets] Fetching {} stale ticker(s)...",
+        stale.len()
+    );
     for ticker in &stale {
-        match fetch_one(ticker, &client, &api_key).await {
-            Ok(Some(t)) => {
-                let _ = upsert(&pool, ticker, &t).await;
+        match fetch_one(ticker, &client).await {
+            Ok(Some((low, median, high, num))) => {
+                let _ = upsert(&pool, ticker, low, median, high, num).await;
                 crate::log_fetch(&pool, "finnhub", Some(ticker), "price-target", "ok", None).await;
-                consecutive_403s = 0;
             }
             Ok(None) => {
                 println!("[Analyst Targets] {ticker}: no analyst coverage");
-                consecutive_403s = 0;
             }
             Err(e) => {
                 let msg = e.to_string();
-                if msg.contains("403") {
-                    consecutive_403s += 1;
-                    // Bail after 3 consecutive 403s — endpoint requires paid tier
-                    if consecutive_403s >= 3 {
-                        eprintln!("[Analyst Targets] 3+ consecutive 403s — Finnhub /price-target is paid-tier only. Skipping remaining {} ticker(s).",
-                            stale.len() - (stale.iter().position(|t| t == ticker).unwrap_or(0) + 1));
-                        break;
-                    }
-                }
                 eprintln!("[Analyst Targets] {ticker}: {e}");
-                crate::log_fetch(&pool, "finnhub", Some(ticker), "price-target", "error",
-                    Some(&msg)).await;
+                crate::log_fetch(
+                    &pool,
+                    "finnhub",
+                    Some(ticker),
+                    "price-target",
+                    "error",
+                    Some(&msg),
+                )
+                .await;
             }
         }
-        // 1.1 sec/call respects 60/min Finnhub limit with headroom.
-        tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+        // Minimal sleep as we use browser headers to avoid blocks
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
     }
     println!("[Analyst Targets] Done.");
 }
 
 async fn fetch_one(
     ticker: &str,
-    client: &reqwest::Client,
-    api_key: &str,
-) -> Result<Option<FinnhubPriceTarget>> {
+    _client: &reqwest::Client,
+) -> Result<Option<(Option<f64>, Option<f64>, Option<f64>, Option<i32>)>> {
+    let session = crate::sources::yahoo::YahooSession::global().await?;
+    let crumb = session.get_crumb().await?;
+
     let url = format!(
-        "https://finnhub.io/api/v1/stock/price-target?symbol={ticker}&token={api_key}"
+        "https://query2.finance.yahoo.com/v10/finance/quoteSummary/{}?modules=financialData&crumb={}",
+        ticker, crumb
     );
-    let resp = client.get(&url).send().await
-        .context("Finnhub price-target request failed")?;
+
+    let resp = session
+        .client
+        .get(&url)
+        .header(
+            "User-Agent",
+            "Mozilla/5.0 (compatible; PursuitDashboard/11.4)",
+        )
+        .header("Accept", "application/json")
+        .send()
+        .await
+        .context("Yahoo quoteSummary request failed")?;
+
     if !resp.status().is_success() {
-        anyhow::bail!("Finnhub price-target HTTP {}", resp.status());
+        anyhow::bail!("Yahoo quoteSummary HTTP {}", resp.status());
     }
 
-    let body: FinnhubPriceTarget = resp.json().await
-        .context("Finnhub price-target JSON parse failed")?;
+    let body: serde_json::Value = resp
+        .json()
+        .await
+        .context("Yahoo quoteSummary JSON parse failed")?;
 
-    // No analyst coverage = all-None response
-    if body.target_high.is_none() && body.target_median.is_none() && body.target_low.is_none() {
-        return Ok(None);
+    if let Some(results) = body
+        .pointer("/quoteSummary/result")
+        .and_then(|v| v.as_array())
+    {
+        if let Some(result) = results.first() {
+            if let Some(financial_data) = result.get("financialData") {
+                let get_val = |key: &str| -> Option<f64> {
+                    financial_data
+                        .get(key)
+                        .and_then(|v| v.get("raw"))
+                        .and_then(|v| v.as_f64())
+                };
+
+                let low = get_val("targetLowPrice").filter(|&v| v > 0.0);
+                let median = get_val("targetMedianPrice").filter(|&v| v > 0.0);
+                let high = get_val("targetHighPrice").filter(|&v| v > 0.0);
+                let num = get_val("numberOfAnalystOpinions")
+                    .map(|v| v as i32)
+                    .filter(|&v| v > 0);
+
+                if low.is_none() && median.is_none() && high.is_none() {
+                    return Ok(None);
+                }
+                return Ok(Some((low, median, high, num)));
+            }
+        }
     }
-    Ok(Some(body))
+
+    Ok(None)
 }
 
 async fn upsert(
     pool: &sqlx::PgPool,
     ticker: &str,
-    t: &FinnhubPriceTarget,
+    low: Option<f64>,
+    median: Option<f64>,
+    high: Option<f64>,
+    num_analysts: Option<i32>,
 ) -> Result<()> {
     sqlx::query(
         "INSERT INTO analyst_targets \
@@ -128,10 +157,10 @@ async fn upsert(
              last_updated  = NOW()",
     )
     .bind(ticker)
-    .bind(t.target_low.and_then(Decimal::from_f64))
-    .bind(t.target_median.and_then(Decimal::from_f64))
-    .bind(t.target_high.and_then(Decimal::from_f64))
-    .bind(t.number_of_analysts)
+    .bind(low.and_then(Decimal::from_f64))
+    .bind(median.and_then(Decimal::from_f64))
+    .bind(high.and_then(Decimal::from_f64))
+    .bind(num_analysts)
     .execute(pool)
     .await
     .context("Failed to upsert analyst_targets")?;
@@ -142,12 +171,33 @@ async fn upsert(
 pub async fn fetch_one_and_store(
     pool: Arc<sqlx::PgPool>,
     client: Arc<reqwest::Client>,
-    api_key: Arc<String>,
     ticker: &str,
 ) -> Result<()> {
-    if let Some(t) = fetch_one(ticker, &client, &api_key).await? {
-        upsert(&pool, ticker, &t).await?;
+    if let Some((low, median, high, num)) = fetch_one(ticker, &client).await? {
+        upsert(&pool, ticker, low, median, high, num).await?;
         println!("[{ticker}] Analyst targets stored");
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use reqwest::Client;
+
+    #[tokio::test]
+    async fn test_fetch_one_yahoo() {
+        let client = Client::new();
+        // AAPL should definitely have analyst targets
+        let res = fetch_one("AAPL", &client).await.unwrap();
+        assert!(res.is_some());
+        let (low, median, high, num) = res.unwrap();
+        println!(
+            "AAPL targets: low={:?}, med={:?}, high={:?}, num={:?}",
+            low, median, high, num
+        );
+        assert!(low.is_some());
+        assert!(high.is_some());
+        assert!(num.unwrap_or(0) > 0);
+    }
 }

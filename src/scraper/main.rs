@@ -1,41 +1,45 @@
+mod analyst_targets;
 mod astrology;
 mod company_enrich;
 mod dbnomics;
 mod edgar;
-mod gdelt;
 mod edgar_enrich;
 mod enrich_common;
-mod fmp_enrich;
 mod finnhub;
+mod finviz;
+mod fmp_enrich;
 mod fundamentals;
+mod gdelt;
 mod holdings;
 mod lagrange;
 mod macro_data;
+mod macrotrends;
+mod nasa_jpl;
 mod options;
 mod paper_engine;
 mod polymarket;
-mod analyst_targets;
 mod prices;
 mod retry;
 mod rss_news;
-mod sources;
 mod rss_tone;
-mod sentiment;
+mod sources;
+mod tradingview;
+
+mod bls;
+mod cftc_cot;
+mod coingecko;
+mod ecb;
+mod eia;
+mod imf;
+mod ofr;
+mod sec_recent;
 mod short_interest;
 mod ticker_seed;
 mod tiingo;
+mod treasury_direct;
 mod wikidata_enrich;
 mod wikipedia;
 mod world_bank;
-mod coingecko;
-mod treasury_direct;
-mod imf;
-mod ecb;
-mod bls;
-mod eia;
-mod cftc_cot;
-mod ofr;
-mod sec_recent;
 
 use anyhow::{Context, Result};
 use governor::{Quota, RateLimiter};
@@ -58,8 +62,7 @@ use tokio_cron_scheduler::{Job, JobScheduler};
 // ---------------------------------------------------------------------------
 
 const DEFAULT_WATCHLIST: &[&str] = &[
-    "AAPL", "MSFT", "GOOGL", "AMZN", "NVDA",
-    "META", "TSLA", "JPM", "V", "UNH",
+    "AAPL", "MSFT", "GOOGL", "AMZN", "NVDA", "META", "TSLA", "JPM", "V", "UNH",
 ];
 
 const DEFAULT_INSTITUTION_MAP: &[(&str, &str)] = &[
@@ -83,16 +86,16 @@ const DEFAULT_CUSIP_MAP: &[(&str, &str)] = &[
 ];
 
 const DEFAULT_CIK_MAP: &[(&str, &str)] = &[
-    ("AAPL",  "0000320193"),
-    ("MSFT",  "0000789019"),
+    ("AAPL", "0000320193"),
+    ("MSFT", "0000789019"),
     ("GOOGL", "0001652044"),
-    ("AMZN",  "0001018724"),
-    ("NVDA",  "0001045810"),
-    ("META",  "0001326801"),
-    ("TSLA",  "0001318605"),
-    ("JPM",   "0000019617"),
-    ("V",     "0001403161"),
-    ("UNH",   "0000731766"),
+    ("AMZN", "0001018724"),
+    ("NVDA", "0001045810"),
+    ("META", "0001326801"),
+    ("TSLA", "0001318605"),
+    ("JPM", "0000019617"),
+    ("V", "0001403161"),
+    ("UNH", "0000731766"),
 ];
 
 static WATCHLIST_STORE: OnceLock<&'static [&'static str]> = OnceLock::new();
@@ -110,7 +113,10 @@ pub(crate) fn cusip_map() -> &'static [(&'static str, &'static str)] {
     CUSIP_MAP_STORE.get().copied().unwrap_or(DEFAULT_CUSIP_MAP)
 }
 pub(crate) fn institution_map() -> &'static [(&'static str, &'static str)] {
-    INSTITUTION_MAP_STORE.get().copied().unwrap_or(DEFAULT_INSTITUTION_MAP)
+    INSTITUTION_MAP_STORE
+        .get()
+        .copied()
+        .unwrap_or(DEFAULT_INSTITUTION_MAP)
 }
 
 /// Leak a `String` to get a `&'static str`. Safe for process-lifetime config.
@@ -129,14 +135,20 @@ async fn init_config(pool: &sqlx::PgPool) {
     .await
     {
         Ok(rows) if !rows.is_empty() => {
-            let tickers: Vec<&'static str> = rows.iter().map(|(t, _, _)| leak_str(t.clone())).collect();
-            let cik_pairs: Vec<(&'static str, &'static str)> = rows.iter()
+            let tickers: Vec<&'static str> =
+                rows.iter().map(|(t, _, _)| leak_str(t.clone())).collect();
+            let cik_pairs: Vec<(&'static str, &'static str)> = rows
+                .iter()
                 .filter_map(|(t, c, _)| Some((leak_str(t.clone()), leak_str(c.as_ref()?.clone()))))
                 .collect();
-            let cusip_pairs: Vec<(&'static str, &'static str)> = rows.iter()
+            let cusip_pairs: Vec<(&'static str, &'static str)> = rows
+                .iter()
                 .filter_map(|(t, _, c)| Some((leak_str(c.as_ref()?.clone()), leak_str(t.clone()))))
                 .collect();
-            println!("[Config] Loaded {} tickers from scraper_watchlist", tickers.len());
+            println!(
+                "[Config] Loaded {} tickers from scraper_watchlist",
+                tickers.len()
+            );
             let _ = WATCHLIST_STORE.set(Box::leak(tickers.into_boxed_slice()));
             let _ = CIK_MAP_STORE.set(Box::leak(cik_pairs.into_boxed_slice()));
             let _ = CUSIP_MAP_STORE.set(Box::leak(cusip_pairs.into_boxed_slice()));
@@ -153,8 +165,10 @@ async fn init_config(pool: &sqlx::PgPool) {
     .await
     {
         Ok(rows) if !rows.is_empty() => {
-            let pairs: Vec<(&'static str, &'static str)> =
-                rows.into_iter().map(|(c, n)| (leak_str(c), leak_str(n))).collect();
+            let pairs: Vec<(&'static str, &'static str)> = rows
+                .into_iter()
+                .map(|(c, n)| (leak_str(c), leak_str(n)))
+                .collect();
             let _ = INSTITUTION_MAP_STORE.set(Box::leak(pairs.into_boxed_slice()));
         }
         _ => {} // Use defaults silently
@@ -194,10 +208,9 @@ pub(crate) async fn log_fetch(
 async fn main() -> Result<()> {
     nisaba_engine::config::load_env_and_log("scraper");
 
-    let api_key = std::env::var("ALPHA_VANTAGE_API_KEY")
-        .context("ALPHA_VANTAGE_API_KEY env var required")?;
-    let database_url =
-        std::env::var("DATABASE_URL").context("DATABASE_URL env var required")?;
+    let api_key =
+        std::env::var("ALPHA_VANTAGE_API_KEY").context("ALPHA_VANTAGE_API_KEY env var required")?;
+    let database_url = std::env::var("DATABASE_URL").context("DATABASE_URL env var required")?;
 
     println!("Connecting to database...");
     let pool = PgPoolOptions::new()
@@ -231,28 +244,58 @@ async fn main() -> Result<()> {
     };
 
     let fred_key: Option<Arc<String>> = match std::env::var("FRED_API_KEY") {
-        Ok(k) if !k.is_empty() => { println!("FRED API key found."); Some(Arc::new(k)) }
-        _ => { eprintln!("Warning: FRED_API_KEY not set — macro data will be skipped."); None }
+        Ok(k) if !k.is_empty() => {
+            println!("FRED API key found.");
+            Some(Arc::new(k))
+        }
+        _ => {
+            eprintln!("Warning: FRED_API_KEY not set — macro data will be skipped.");
+            None
+        }
     };
 
     let finra_key: Option<Arc<String>> = match std::env::var("FINRA_API_KEY") {
-        Ok(k) if !k.is_empty() => { println!("FINRA API key found."); Some(Arc::new(k)) }
-        _ => { eprintln!("Warning: FINRA_API_KEY not set — short interest will be skipped."); None }
+        Ok(k) if !k.is_empty() => {
+            println!("FINRA API key found.");
+            Some(Arc::new(k))
+        }
+        _ => {
+            eprintln!("Warning: FINRA_API_KEY not set — short interest will be skipped.");
+            None
+        }
     };
 
     let polygon_key: Option<Arc<String>> = match std::env::var("POLYGON_API_KEY") {
-        Ok(k) if !k.is_empty() => { println!("Polygon.io key found."); Some(Arc::new(k)) }
-        _ => { eprintln!("Warning: POLYGON_API_KEY not set — options flow will be skipped."); None }
+        Ok(k) if !k.is_empty() => {
+            println!("Polygon.io key found.");
+            Some(Arc::new(k))
+        }
+        _ => {
+            eprintln!("Warning: POLYGON_API_KEY not set — options flow will be skipped.");
+            None
+        }
     };
 
     let fmp_key: Option<Arc<String>> = match std::env::var("FMP_API_KEY") {
-        Ok(k) if !k.is_empty() => { println!("FMP key found."); Some(Arc::new(k)) }
-        _ => { eprintln!("Warning: FMP_API_KEY not set — FMP ticker seed and IPO enrichment will be skipped."); None }
+        Ok(k) if !k.is_empty() => {
+            println!("FMP key found.");
+            Some(Arc::new(k))
+        }
+        _ => {
+            eprintln!("Warning: FMP_API_KEY not set — FMP ticker seed and IPO enrichment will be skipped.");
+            None
+        }
     };
 
     let tiingo_key: Option<Arc<String>> = match std::env::var("TIINGO_API_KEY") {
-        Ok(k) if !k.is_empty() => { println!("Tiingo key found."); Some(Arc::new(k)) }
-        _ => { eprintln!("Warning: TIINGO_API_KEY not set — bulk price history will be skipped."); None }
+        Ok(k) if !k.is_empty() => {
+            println!("Tiingo key found.");
+            Some(Arc::new(k))
+        }
+        _ => {
+            eprintln!("Warning: TIINGO_API_KEY not set — bulk price history will be skipped.");
+            None
+        }
     };
 
     let http_client = reqwest::Client::builder()
@@ -261,19 +304,20 @@ async fn main() -> Result<()> {
         .context("Failed to build HTTP client")?;
 
     // Rate limiters
-    let av_quota      = Quota::per_minute(NonZeroU32::new(5).unwrap());
-    let av_limiter    = Arc::new(RateLimiter::direct(av_quota));
-    let fh_quota      = Quota::per_minute(NonZeroU32::new(60).unwrap());
-    let fh_limiter    = Arc::new(RateLimiter::direct(fh_quota));
+    let av_quota = Quota::per_minute(NonZeroU32::new(5).unwrap());
+    let av_limiter = Arc::new(RateLimiter::direct(av_quota));
+    let fh_quota = Quota::per_minute(NonZeroU32::new(60).unwrap());
+    let fh_limiter = Arc::new(RateLimiter::direct(fh_quota));
 
-    let pool        = Arc::new(pool);
+    let pool = Arc::new(pool);
     let http_client = Arc::new(http_client);
-    let api_key     = Arc::new(api_key);
-    let user_agent  = Arc::new(user_agent);
+    let api_key = Arc::new(api_key);
+    let user_agent = Arc::new(user_agent);
 
     // ---- Check for single-ticker mode (--ticker AAPL) -----------------------
     let args: Vec<String> = std::env::args().collect();
-    let single_ticker = args.iter()
+    let single_ticker = args
+        .iter()
         .position(|a| a == "--ticker")
         .and_then(|i| args.get(i + 1))
         .cloned();
@@ -289,7 +333,8 @@ async fn main() -> Result<()> {
             Arc::clone(&fh_limiter),
             fmp_key.clone(),
             &ticker,
-        ).await?;
+        )
+        .await?;
         println!("=== Done: {ticker} ===");
         return Ok(());
     }
@@ -308,43 +353,59 @@ async fn main() -> Result<()> {
         fmp_key.clone(),
         tiingo_key.clone(),
         Arc::clone(&user_agent),
-    ).await;
+    )
+    .await;
 
     // ---- Daily scheduler at 06:00 UTC -------------------------------------
     println!("Starting scheduler. Daily fetch at 06:00 UTC.");
     let sched = JobScheduler::new().await?;
 
-    let pool2        = Arc::clone(&pool);
-    let client2      = Arc::clone(&http_client);
-    let key2         = Arc::clone(&api_key);
-    let av_lim2      = Arc::clone(&av_limiter);
-    let fh_key2      = finnhub_key.clone();
-    let fh_lim2      = Arc::clone(&fh_limiter);
-    let fred_key2    = fred_key.clone();
-    let finra_key2   = finra_key.clone();
+    let pool2 = Arc::clone(&pool);
+    let client2 = Arc::clone(&http_client);
+    let key2 = Arc::clone(&api_key);
+    let av_lim2 = Arc::clone(&av_limiter);
+    let fh_key2 = finnhub_key.clone();
+    let fh_lim2 = Arc::clone(&fh_limiter);
+    let fred_key2 = fred_key.clone();
+    let finra_key2 = finra_key.clone();
     let polygon_key2 = polygon_key.clone();
-    let fmp_key2     = fmp_key.clone();
-    let tiingo_key2  = tiingo_key.clone();
-    let user_agent2  = Arc::clone(&user_agent);
+    let fmp_key2 = fmp_key.clone();
+    let tiingo_key2 = tiingo_key.clone();
+    let user_agent2 = Arc::clone(&user_agent);
 
-    sched.add(Job::new_async("0 0 6 * * *", move |_, _| {
-        let pool        = Arc::clone(&pool2);
-        let client      = Arc::clone(&client2);
-        let key         = Arc::clone(&key2);
-        let av_lim      = Arc::clone(&av_lim2);
-        let fh_key      = fh_key2.clone();
-        let fh_lim      = Arc::clone(&fh_lim2);
-        let fred_key    = fred_key2.clone();
-        let finra_key   = finra_key2.clone();
-        let polygon_key = polygon_key2.clone();
-        let fmp_key     = fmp_key2.clone();
-        let tiingo_key  = tiingo_key2.clone();
-        let user_agent  = Arc::clone(&user_agent2);
-        Box::pin(async move {
-            run_all_fetches(pool, client, key, av_lim, fh_key, fh_lim,
-                            fred_key, finra_key, polygon_key, fmp_key, tiingo_key, user_agent).await;
-        })
-    })?).await?;
+    sched
+        .add(Job::new_async("0 0 6 * * *", move |_, _| {
+            let pool = Arc::clone(&pool2);
+            let client = Arc::clone(&client2);
+            let key = Arc::clone(&key2);
+            let av_lim = Arc::clone(&av_lim2);
+            let fh_key = fh_key2.clone();
+            let fh_lim = Arc::clone(&fh_lim2);
+            let fred_key = fred_key2.clone();
+            let finra_key = finra_key2.clone();
+            let polygon_key = polygon_key2.clone();
+            let fmp_key = fmp_key2.clone();
+            let tiingo_key = tiingo_key2.clone();
+            let user_agent = Arc::clone(&user_agent2);
+            Box::pin(async move {
+                run_all_fetches(
+                    pool,
+                    client,
+                    key,
+                    av_lim,
+                    fh_key,
+                    fh_lim,
+                    fred_key,
+                    finra_key,
+                    polygon_key,
+                    fmp_key,
+                    tiingo_key,
+                    user_agent,
+                )
+                .await;
+            })
+        })?)
+        .await?;
 
     sched.start().await?;
     println!("Scheduler running. Press Ctrl+C to stop.");
@@ -364,7 +425,7 @@ async fn fetch_single_ticker(
     av_limiter: Arc<governor::DefaultDirectRateLimiter>,
     finnhub_key: Option<Arc<String>>,
     fh_limiter: Arc<governor::DefaultDirectRateLimiter>,
-    fmp_key: Option<Arc<String>>,
+    _fmp_key: Option<Arc<String>>,
     ticker: &str,
 ) -> anyhow::Result<()> {
     // 1. Astrology: scope to this ticker only (v11.3 — was universe-wide)
@@ -404,37 +465,47 @@ async fn fetch_single_ticker(
 
     // 4. Sentiment (Alpha Vantage)
     println!("[{ticker}] Phase 4: Sentiment...");
-    let one_ticker = vec![ticker.to_string()];
-    sentiment::fetch_av_sentiment_all(
-        Arc::clone(&pool), Arc::clone(&client), Arc::clone(&api_key), &one_ticker,
-    ).await;
+    println!("[{ticker}] Using unlimited local NLP sentiment instead of AV.");
 
-    // 4b. Analyst price targets (Wave 6.A3) — single-ticker via Finnhub
-    if let Some(ref fh_key) = finnhub_key {
-        println!("[{ticker}] Phase 4b: Analyst targets...");
-        if let Err(e) = analyst_targets::fetch_one_and_store(
-            Arc::clone(&pool), Arc::clone(&client), Arc::clone(fh_key), ticker,
-        ).await {
-            eprintln!("[{ticker}] Analyst targets error: {e:#}");
-        }
+    // 4b. Analyst price targets (Yahoo Finance)
+    println!("[{ticker}] Phase 4b: Analyst targets...");
+    if let Err(e) =
+        analyst_targets::fetch_one_and_store(Arc::clone(&pool), Arc::clone(&client), ticker).await
+    {
+        eprintln!("[{ticker}] Analyst targets error: {e:#}");
     }
 
-    // 5. Fundamentals — Wave 6.A2 cascade: FMP → Finnhub → AV OVERVIEW
-    if let Some(ref fmp) = fmp_key {
-        println!("[{ticker}] Phase 5: Fundamentals (cascade)...");
-        let fh_ref = finnhub_key.as_deref().map(|s| s.as_str());
-        let av_ref = Some(api_key.as_str());
-        match fundamentals::fetch_and_store_with_fallback(
-            ticker, &pool, &client, fmp, fh_ref, av_ref,
-        ).await {
-            Ok(true)  => println!("[{ticker}] Fundamentals: stored"),
-            Ok(false) => println!("[{ticker}] Fundamentals: already up to date"),
-            Err(e)    => eprintln!("[{ticker}] Fundamentals error: {e:#}"),
-        }
+    // 5. Fundamentals (EDGAR & Macrotrends handle this in Phase 5c now)
+    println!("[{ticker}] Phase 5: Fundamentals via FMP bypassed. Handled by EDGAR/Macrotrends.");
+
+    // 5a. Finviz Scraper (Alternative Data)
+    println!("[{ticker}] Phase 5a: Finviz Alternative Data...");
+    if let Err(e) = finviz::fetch_and_store(Arc::clone(&pool), Arc::clone(&client), ticker).await {
+        eprintln!("[{ticker}] Finviz scraper error: {e:#}");
     }
 
-    // 5b. RSS tone sentiment (supplements AV, free)
-    println!("[{ticker}] Phase 5b: RSS tone sentiment...");
+    // 5b. TradingView Scraper (Technicals)
+    println!("[{ticker}] Phase 5b: TradingView Technicals...");
+    if let Err(e) = tradingview::fetch_all_technicals(
+        Arc::clone(&pool),
+        Arc::clone(&client),
+        &[ticker.to_string()],
+    )
+    .await
+    {
+        eprintln!("[{ticker}] TradingView scraper error: {e:#}");
+    }
+
+    // 5c. Macrotrends Scraper (Long-term fundamentals)
+    println!("[{ticker}] Phase 5c: Macrotrends Historical Data...");
+    if let Err(e) =
+        macrotrends::fetch_macrotrends_data(Arc::clone(&pool), Arc::clone(&client), ticker).await
+    {
+        eprintln!("[{ticker}] Macrotrends scraper error: {e:#}");
+    }
+
+    // 5d. RSS tone sentiment (supplements AV, free)
+    println!("[{ticker}] Phase 5d: RSS tone sentiment...");
     rss_tone::compute_rss_tone(Arc::clone(&pool)).await;
 
     // 6. Lagrange composite score
@@ -449,7 +520,15 @@ async fn fetch_single_ticker(
         eprintln!("[{ticker}] Wikipedia fetch error: {e:#}");
     }
 
-    log_fetch(&pool, "dashboard", Some(ticker), "single_ticker_fetch", "ok", None).await;
+    log_fetch(
+        &pool,
+        "dashboard",
+        Some(ticker),
+        "single_ticker_fetch",
+        "ok",
+        None,
+    )
+    .await;
     Ok(())
 }
 
@@ -521,7 +600,10 @@ async fn run_all_fetches(
         println!("  No paper engine tickers to prioritize.");
         priority
     } else {
-        println!("  Paper engine tickers: {} (positions + candidates)", paper_tickers.len());
+        println!(
+            "  Paper engine tickers: {} (positions + candidates)",
+            paper_tickers.len()
+        );
         let mut combined = priority;
         for t in paper_tickers {
             if !combined.contains(&t) {
@@ -546,48 +628,73 @@ async fn run_all_fetches(
     println!("╚══════════════════════════════════════════════════════════╝\n");
 
     if !priority.is_empty() {
-        println!("2.0 Fetching price data for priority tickers ({} total)...", priority.len());
+        println!(
+            "2.0 Fetching price data for priority tickers ({} total)...",
+            priority.len()
+        );
         prices::fetch_priority_prices(
-            Arc::clone(&pool), Arc::clone(&client), Arc::clone(&api_key),
-            Arc::clone(&av_limiter), &priority,
-        ).await;
+            Arc::clone(&pool),
+            Arc::clone(&client),
+            Arc::clone(&api_key),
+            Arc::clone(&av_limiter),
+            &priority,
+        )
+        .await;
     }
 
     println!("2.1 Fetching watchlist price data (Alpha Vantage)...");
     prices::fetch_all_tickers(
-        Arc::clone(&pool), Arc::clone(&client), Arc::clone(&api_key), Arc::clone(&av_limiter),
-    ).await;
+        Arc::clone(&pool),
+        Arc::clone(&client),
+        Arc::clone(&api_key),
+        Arc::clone(&av_limiter),
+    )
+    .await;
 
-    println!("2.2 Fetching Alpha Vantage sentiment (budget-aware, astro-priority first)...");
-    sentiment::fetch_av_sentiment_all(Arc::clone(&pool), Arc::clone(&client), Arc::clone(&api_key), &priority).await;
+    println!("3.1 Fetching Alpha Vantage daily sentiment...");
+    println!("[sentiment] Alpha Vantage API removed (Rate limits). Relaying to unlimited NLP RSS engine...");
 
     if let Some(ref fh_key) = finnhub_key {
         println!("2.3 Fetching Finnhub data (news, earnings, ratings)...");
         finnhub::fetch_all_finnhub(
-            Arc::clone(&pool), Arc::clone(&client), Arc::clone(fh_key), Arc::clone(&fh_limiter),
+            Arc::clone(&pool),
+            Arc::clone(&client),
+            Arc::clone(fh_key),
+            Arc::clone(&fh_limiter),
             &priority,
-        ).await;
-
-        // Wave 6.A3 — analyst price targets (separate Finnhub endpoint).
-        println!("2.3b Fetching analyst price targets (Finnhub)...");
-        analyst_targets::fetch_analyst_targets(
-            Arc::clone(&pool), Arc::clone(&client), Arc::clone(fh_key),
-        ).await;
+        )
+        .await;
     }
+
+    // Wave 6.A3 — analyst price targets (Yahoo Finance).
+    println!("2.3b Fetching analyst price targets (Yahoo Finance)...");
+    analyst_targets::fetch_analyst_targets(Arc::clone(&pool), Arc::clone(&client)).await;
 
     if let Some(ref fred_k) = fred_key {
         println!("2.4 Fetching FRED macroeconomic data...");
-        macro_data::fetch_all_macro(Arc::clone(&pool), Arc::clone(&client), Arc::clone(fred_k)).await;
+        macro_data::fetch_all_macro(Arc::clone(&pool), Arc::clone(&client), Arc::clone(fred_k))
+            .await;
     }
 
     if let Some(ref finra_k) = finra_key {
         println!("2.5 Fetching short interest (FINRA API)...");
-        short_interest::fetch_all_short_interest(Arc::clone(&pool), Arc::clone(&client), Arc::clone(finra_k), &priority).await;
+        short_interest::fetch_all_short_interest(
+            Arc::clone(&pool),
+            Arc::clone(&client),
+            Arc::clone(finra_k),
+            &priority,
+        )
+        .await;
     }
 
     if let Some(ref polygon_k) = polygon_key {
         println!("2.6 Fetching options flow (Polygon.io)...");
-        options::fetch_all_options_flow(Arc::clone(&pool), Arc::clone(&client), Arc::clone(polygon_k)).await;
+        options::fetch_all_options_flow(
+            Arc::clone(&pool),
+            Arc::clone(&client),
+            Arc::clone(polygon_k),
+        )
+        .await;
     }
 
     if let Some(ref fmp_k) = fmp_key {
@@ -598,7 +705,8 @@ async fn run_all_fetches(
             Arc::clone(fmp_k),
             finnhub_key.as_ref().map(Arc::clone),
             Some(Arc::clone(&api_key)),
-        ).await;
+        )
+        .await;
     }
 
     // =========================================================================
@@ -617,21 +725,44 @@ async fn run_all_fetches(
     // Ticker universe seeding
     if let Some(ref polygon_k) = polygon_key {
         println!("3.1 Seeding ticker universe (Polygon)...");
-        ticker_seed::run(Arc::clone(&pool), Arc::clone(&client), Arc::clone(polygon_k)).await;
+        ticker_seed::run(
+            Arc::clone(&pool),
+            Arc::clone(&client),
+            Arc::clone(polygon_k),
+        )
+        .await;
     }
     if let Some(ref fmp_k) = fmp_key {
         println!("3.2 Seeding ticker universe (FMP)...");
-        fmp_enrich::seed_ticker_universe(Arc::clone(&pool), Arc::clone(&client), Arc::clone(fmp_k)).await;
+        fmp_enrich::seed_ticker_universe(Arc::clone(&pool), Arc::clone(&client), Arc::clone(fmp_k))
+            .await;
     }
 
     // Bulk price history
     if let Some(ref tiingo_k) = tiingo_key {
         println!("3.3 Fetching bulk price history (Tiingo, up to 490/day)...");
-        tiingo::fetch_all_prices_tiingo(Arc::clone(&pool), Arc::clone(&client), Arc::clone(tiingo_k)).await;
+        tiingo::fetch_all_prices_tiingo(
+            Arc::clone(&pool),
+            Arc::clone(&client),
+            Arc::clone(tiingo_k),
+        )
+        .await;
     }
 
+    let all_tickers: Vec<String> = sqlx::query_scalar(
+        "SELECT ticker FROM company_metadata WHERE ipo_date IS NOT NULL ORDER BY ticker",
+    )
+    .fetch_all(pool.as_ref())
+    .await
+    .unwrap_or_default();
+
+    // Bulk price history from Yahoo (fast, unlimited)
+    println!("3.3b Fetching bulk price history (Yahoo/Fallback, full universe)...");
+    prices::fetch_universe_prices(Arc::clone(&pool), Arc::clone(&client), &all_tickers).await;
+
     // EDGAR filings (dynamic CIK lookup, priority tickers first)
-    println!("3.4 Fetching SEC CIK map + EDGAR filings (priority + watchlist)...");
+    println!("3.4 Fetching SEC CIK map + EDGAR filings (full universe)...");
+
     let cik_map = match edgar_enrich::fetch_cik_map(&client, &user_agent).await {
         Ok(m) => {
             println!("     CIK map loaded ({} companies)", m.len());
@@ -642,7 +773,26 @@ async fn run_all_fetches(
             std::collections::HashMap::new()
         }
     };
-    edgar::fetch_all_edgar(Arc::clone(&pool), Arc::clone(&client), &cik_map, &priority).await;
+    edgar::fetch_all_edgar(
+        Arc::clone(&pool),
+        Arc::clone(&client),
+        &cik_map,
+        &all_tickers,
+    )
+    .await;
+
+    println!("[NASA JPL] Refreshing exact ephemeris data from Horizons API...");
+    if let Err(e) = nasa_jpl::fetch_jpl_horizons(
+        Arc::clone(&pool),
+        Arc::clone(&client),
+        "301",
+        "2026-01-01",
+        "2026-12-31",
+    )
+    .await
+    {
+        eprintln!("[NASA JPL] error: {}", e);
+    }
 
     println!("3.5 Fetching 13F institutional holdings...");
     holdings::fetch_all_13f(Arc::clone(&pool), Arc::clone(&client)).await;
@@ -666,24 +816,38 @@ async fn run_all_fetches(
     // IPO date enrichment pipeline (4 sources)
     println!("3.9 Enriching missing IPO dates (AV OVERVIEW)...");
     company_enrich::enrich_missing_ipo_dates(
-        Arc::clone(&pool), Arc::clone(&client), Arc::clone(&api_key),
-    ).await;
+        Arc::clone(&pool),
+        Arc::clone(&client),
+        Arc::clone(&api_key),
+    )
+    .await;
 
     if let Some(ref fmp_k) = fmp_key {
         println!("3.10 Enriching missing IPO dates (FMP profile)...");
-        fmp_enrich::enrich_ipo_dates(Arc::clone(&pool), Arc::clone(&client), Arc::clone(fmp_k)).await;
+        fmp_enrich::enrich_ipo_dates(Arc::clone(&pool), Arc::clone(&client), Arc::clone(fmp_k))
+            .await;
     }
 
     println!("3.11 Enriching founding dates (Wikidata SPARQL)...");
     wikidata_enrich::enrich_founding_dates(
-        Arc::clone(&pool), Arc::clone(&client), Arc::clone(&user_agent),
-    ).await;
+        Arc::clone(&pool),
+        Arc::clone(&client),
+        Arc::clone(&user_agent),
+    )
+    .await;
 
     println!("3.12 Enriching first-filing dates (SEC EDGAR)...");
     edgar_enrich::enrich_first_filing_dates_with_cik(
-        Arc::clone(&pool), Arc::clone(&client), Arc::clone(&user_agent),
-        if cik_map.is_empty() { None } else { Some(&cik_map) },
-    ).await;
+        Arc::clone(&pool),
+        Arc::clone(&client),
+        Arc::clone(&user_agent),
+        if cik_map.is_empty() {
+            None
+        } else {
+            Some(&cik_map)
+        },
+    )
+    .await;
 
     println!("3.13 Enriching Wikipedia summaries (REST API)...");
     if let Err(e) = wikipedia::enrich_all(Arc::clone(&pool), Arc::clone(&client)).await {
@@ -730,6 +894,14 @@ async fn run_all_fetches(
     println!("3.23 SEC EDGAR — recent-filings firehose...");
     if let Err(e) = sec_recent::fetch_all(Arc::clone(&pool), Arc::clone(&client)).await {
         eprintln!("[sec_recent] error: {e:#}");
+    }
+
+    println!("3.24 TradingView — Bulk Technicals (full universe)...");
+    if let Err(e) =
+        tradingview::fetch_all_technicals(Arc::clone(&pool), Arc::clone(&client), &all_tickers)
+            .await
+    {
+        eprintln!("[TradingView bulk] error: {e:#}");
     }
 
     // =========================================================================

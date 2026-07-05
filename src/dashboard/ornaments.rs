@@ -7,9 +7,9 @@
 //! - PageBorderCorner: decorative corner brackets for the page frame
 //! - TabSparkle: gold particle burst on tab hover (v7.6)
 
+use iced::mouse;
 use iced::widget::canvas::{self};
 use iced::{Color, Point, Rectangle};
-use iced::mouse;
 
 use crate::state::Message;
 use crate::theme;
@@ -45,11 +45,14 @@ impl canvas::Program<Message> for BookSpine {
             b.line_to(Point::new(cx, h));
         });
         let p = theme::palette();
-        frame.stroke(&center_line, canvas::Stroke {
-            style: canvas::Style::Solid(Color { a: 0.45, ..p.rule }),
-            width: 1.0,
-            ..canvas::Stroke::default()
-        });
+        frame.stroke(
+            &center_line,
+            canvas::Stroke {
+                style: canvas::Style::Solid(Color { a: 0.45, ..p.rule }),
+                width: 1.0,
+                ..canvas::Stroke::default()
+            },
+        );
 
         // Cross-stitch marks — alternating short horizontal lines
         let stitch_count = ((h / 40.0) as usize).max(4);
@@ -63,22 +66,31 @@ impl canvas::Program<Message> for BookSpine {
                 b.move_to(Point::new(cx - stitch_len * 0.5 * side, y - 2.0));
                 b.line_to(Point::new(cx + stitch_len * 0.5 * side, y + 2.0));
             });
-            frame.stroke(&stitch, canvas::Stroke {
-                style: canvas::Style::Solid(theme::GRIMOIRE_STITCH),
-                width: 1.5,
-                ..canvas::Stroke::default()
-            });
+            frame.stroke(
+                &stitch,
+                canvas::Stroke {
+                    style: canvas::Style::Solid(theme::GRIMOIRE_STITCH),
+                    width: 1.5,
+                    ..canvas::Stroke::default()
+                },
+            );
 
             // Cross stitch (opposite diagonal)
             let cross = canvas::Path::new(|b| {
                 b.move_to(Point::new(cx - stitch_len * 0.5 * side, y + 2.0));
                 b.line_to(Point::new(cx + stitch_len * 0.5 * side, y - 2.0));
             });
-            frame.stroke(&cross, canvas::Stroke {
-                style: canvas::Style::Solid(Color { a: 0.4, ..theme::GRIMOIRE_STITCH }),
-                width: 1.0,
-                ..canvas::Stroke::default()
-            });
+            frame.stroke(
+                &cross,
+                canvas::Stroke {
+                    style: canvas::Style::Solid(Color {
+                        a: 0.4,
+                        ..theme::GRIMOIRE_STITCH
+                    }),
+                    width: 1.0,
+                    ..canvas::Stroke::default()
+                },
+            );
         }
 
         // Diamond endcaps at top and bottom
@@ -134,11 +146,14 @@ impl canvas::Program<Message> for PageHeaderOrnament {
             b.line_to(Point::new(w / 2.0, cy - loz_h / 2.0));
         });
         frame.fill(&lozenge, gold_fill);
-        frame.stroke(&lozenge, canvas::Stroke {
-            style: canvas::Style::Solid(gold),
-            width: 1.0,
-            ..canvas::Stroke::default()
-        });
+        frame.stroke(
+            &lozenge,
+            canvas::Stroke {
+                style: canvas::Style::Solid(gold),
+                width: 1.0,
+                ..canvas::Stroke::default()
+            },
+        );
 
         // Scrollwork: sine-wave curves extending from lozenge
         let scroll_len = (w * 0.25).min(120.0);
@@ -152,15 +167,21 @@ impl canvas::Program<Message> for PageHeaderOrnament {
                     let t = i as f32 / segments as f32;
                     let x = start_x + side * t * scroll_len;
                     let y = cy + amplitude * (t * std::f32::consts::PI * 2.0).sin() * (1.0 - t);
-                    if i == 0 { b.move_to(Point::new(x, y)); }
-                    else { b.line_to(Point::new(x, y)); }
+                    if i == 0 {
+                        b.move_to(Point::new(x, y));
+                    } else {
+                        b.line_to(Point::new(x, y));
+                    }
                 }
             });
-            frame.stroke(&scroll, canvas::Stroke {
-                style: canvas::Style::Solid(gold),
-                width: 1.0,
-                ..canvas::Stroke::default()
-            });
+            frame.stroke(
+                &scroll,
+                canvas::Stroke {
+                    style: canvas::Style::Solid(gold),
+                    width: 1.0,
+                    ..canvas::Stroke::default()
+                },
+            );
 
             // Terminal dot
             let end_x = start_x + side * scroll_len;
@@ -172,14 +193,20 @@ impl canvas::Program<Message> for PageHeaderOrnament {
                 b.move_to(Point::new(end_x + side * 6.0, cy));
                 b.line_to(Point::new(edge_x, cy));
             });
-            frame.stroke(&rule, canvas::Stroke {
-                style: canvas::Style::Solid(rule_faint),
-                width: 0.5,
-                ..canvas::Stroke::default()
-            });
+            frame.stroke(
+                &rule,
+                canvas::Stroke {
+                    style: canvas::Style::Solid(rule_faint),
+                    width: 0.5,
+                    ..canvas::Stroke::default()
+                },
+            );
 
             // Edge terminal dot
-            frame.fill(&canvas::Path::circle(Point::new(edge_x, cy), 1.5), gold_fill);
+            frame.fill(
+                &canvas::Path::circle(Point::new(edge_x, cy), 1.5),
+                gold_fill,
+            );
         }
 
         vec![frame.into_geometry()]
@@ -216,15 +243,18 @@ impl canvas::Program<Message> for PageBorderCorner {
         let mut frame = canvas::Frame::new(renderer, bounds.size());
         let s = bounds.width.min(bounds.height);
         let p = theme::palette();
-        let line_color = Color { a: 0.55, ..p.rule_strong };
+        let line_color = Color {
+            a: 0.55,
+            ..p.rule_strong
+        };
         let dot_color = Color { a: 0.65, ..p.gold };
         let line_len = s * 0.7;
 
         // Corner vertex and direction vectors based on corner type
         let (vx, vy, dx, dy) = match self.corner {
-            Corner::TopLeft     => (2.0,     2.0,      1.0,  1.0),
-            Corner::TopRight    => (s - 2.0, 2.0,     -1.0,  1.0),
-            Corner::BottomLeft  => (2.0,     s - 2.0,  1.0, -1.0),
+            Corner::TopLeft => (2.0, 2.0, 1.0, 1.0),
+            Corner::TopRight => (s - 2.0, 2.0, -1.0, 1.0),
+            Corner::BottomLeft => (2.0, s - 2.0, 1.0, -1.0),
             Corner::BottomRight => (s - 2.0, s - 2.0, -1.0, -1.0),
         };
 
@@ -237,11 +267,14 @@ impl canvas::Program<Message> for PageBorderCorner {
             b.move_to(Point::new(vx, vy));
             b.line_to(Point::new(vx, vy + dy * line_len));
         });
-        frame.stroke(&bracket, canvas::Stroke {
-            style: canvas::Style::Solid(line_color),
-            width: 1.5,
-            ..canvas::Stroke::default()
-        });
+        frame.stroke(
+            &bracket,
+            canvas::Stroke {
+                style: canvas::Style::Solid(line_color),
+                width: 1.5,
+                ..canvas::Stroke::default()
+            },
+        );
 
         // Dots at line terminals
         frame.fill(
@@ -300,7 +333,7 @@ impl canvas::Program<Message> for ShootingStar {
         let cycle = 1.6_f32;
         for phase_offset in [0.0_f32, cycle * 0.5] {
             let local = ((self.time + phase_offset) % cycle) / cycle; // 0..1
-            // Star x slides 0..1.2 (extra 0.2 so trail can exit cleanly)
+                                                                      // Star x slides 0..1.2 (extra 0.2 so trail can exit cleanly)
             let star_x = local * 1.2 * w;
             // Slight downward arc — y dips through the bar
             let arc = ((local - 0.5) * 4.0).powi(2) - 1.0; // parabola, min -1 at 0.5
@@ -314,21 +347,28 @@ impl canvas::Program<Message> for ShootingStar {
                 let seg_x = star_x - t * trail_len;
                 let seg_y = star_y; // trail follows the head's y
                 let seg_alpha = (1.0 - t) * 0.85;
-                if seg_x < 0.0 || seg_x > w { continue; }
-                let dot = canvas::Path::circle(
-                    Point::new(seg_x, seg_y),
-                    1.4 - 1.0 * t,
+                if seg_x < 0.0 || seg_x > w {
+                    continue;
+                }
+                let dot = canvas::Path::circle(Point::new(seg_x, seg_y), 1.4 - 1.0 * t);
+                frame.fill(
+                    &dot,
+                    Color {
+                        a: seg_alpha,
+                        ..p.gold
+                    },
                 );
-                frame.fill(&dot, Color { a: seg_alpha, ..p.gold });
             }
 
             // Bright head
             if star_x >= 0.0 && star_x <= w {
-                let head_color = Color { r: 1.0, g: 0.97, b: 0.85, a: 1.0 };
-                let head = canvas::Path::circle(
-                    Point::new(star_x, star_y),
-                    1.8,
-                );
+                let head_color = Color {
+                    r: 1.0,
+                    g: 0.97,
+                    b: 0.85,
+                    a: 1.0,
+                };
+                let head = canvas::Path::circle(Point::new(star_x, star_y), 1.8);
                 frame.fill(&head, head_color);
                 // 4-point cross-flare for sparkle
                 let r = 4.0;
@@ -338,12 +378,18 @@ impl canvas::Program<Message> for ShootingStar {
                     b.move_to(Point::new(star_x, star_y - r));
                     b.line_to(Point::new(star_x, star_y + r));
                 });
-                frame.stroke(&cross, canvas::Stroke {
-                    style: canvas::Style::Solid(Color { a: 0.7, ..head_color }),
-                    width: 1.0,
-                    line_cap: canvas::LineCap::Round,
-                    ..Default::default()
-                });
+                frame.stroke(
+                    &cross,
+                    canvas::Stroke {
+                        style: canvas::Style::Solid(Color {
+                            a: 0.7,
+                            ..head_color
+                        }),
+                        width: 1.0,
+                        line_cap: canvas::LineCap::Round,
+                        ..Default::default()
+                    },
+                );
             }
         }
 
@@ -357,8 +403,8 @@ impl canvas::Program<Message> for ShootingStar {
 // ═══════════════════════════════════════════════════════════════════════════
 
 pub struct TabSparkle {
-    pub alpha: f32,    // 0.0–1.0 driven by tab_hover_progress
-    pub seed:  u32,    // per-tab seed for particle positions
+    pub alpha: f32, // 0.0–1.0 driven by tab_hover_progress
+    pub seed: u32,  // per-tab seed for particle positions
 }
 
 impl canvas::Program<Message> for TabSparkle {
@@ -384,22 +430,39 @@ impl canvas::Program<Message> for TabSparkle {
         // mix, brighter alpha. User: "make it like a little star or sparkly
         // animation so you can see it more visibly."
         let particles: [(f32, f32, f32, bool); 12] = [
-            (0.08, 0.20, 3.5, true),  (0.22, 0.55, 2.4, false),
-            (0.36, 0.18, 4.2, true),  (0.50, 0.62, 2.8, false),
-            (0.62, 0.30, 3.0, true),  (0.74, 0.78, 2.2, false),
-            (0.85, 0.40, 4.5, true),  (0.92, 0.20, 2.0, false),
-            (0.18, 0.82, 3.2, false), (0.40, 0.45, 5.0, true),
-            (0.58, 0.85, 2.6, false), (0.78, 0.55, 3.8, true),
+            (0.08, 0.20, 3.5, true),
+            (0.22, 0.55, 2.4, false),
+            (0.36, 0.18, 4.2, true),
+            (0.50, 0.62, 2.8, false),
+            (0.62, 0.30, 3.0, true),
+            (0.74, 0.78, 2.2, false),
+            (0.85, 0.40, 4.5, true),
+            (0.92, 0.20, 2.0, false),
+            (0.18, 0.82, 3.2, false),
+            (0.40, 0.45, 5.0, true),
+            (0.58, 0.85, 2.6, false),
+            (0.78, 0.55, 3.8, true),
         ];
 
-        let soft_white = Color { r: 1.0, g: 0.95, b: 0.82, a: 1.0 };
+        let soft_white = Color {
+            r: 1.0,
+            g: 0.95,
+            b: 0.82,
+            a: 1.0,
+        };
 
         for (i, &(fx, fy, size, is_gold)) in particles.iter().enumerate() {
-            let delay = i as f32 * 0.05;  // tighter stagger (was 0.08)
+            let delay = i as f32 * 0.05; // tighter stagger (was 0.08)
             let particle_alpha = ((self.alpha - delay) * 5.0).clamp(0.0, 1.0); // 5× fade-in (was 4×)
-            if particle_alpha < 0.01 { continue; }
+            if particle_alpha < 0.01 {
+                continue;
+            }
 
-            let seed_f = (self.seed.wrapping_mul(2654435761_u32.wrapping_add(i as u32))) as f32 / u32::MAX as f32;
+            let seed_f = (self
+                .seed
+                .wrapping_mul(2654435761_u32.wrapping_add(i as u32)))
+                as f32
+                / u32::MAX as f32;
             let px = (fx + seed_f * 0.2 - 0.1).clamp(0.05, 0.95) * w;
             let gravity = self.alpha * 2.5;
             let py = ((fy + seed_f * 0.15 - 0.075).clamp(0.05, 0.95) * h) + gravity;
@@ -409,7 +472,10 @@ impl canvas::Program<Message> for TabSparkle {
             let center = Point::new(px, py.min(h - 1.0));
             let base_color = if is_gold { p.gold } else { soft_white };
             let final_alpha = particle_alpha * if is_gold { 0.85 } else { 0.65 };
-            let color = Color { a: final_alpha, ..base_color };
+            let color = Color {
+                a: final_alpha,
+                ..base_color
+            };
 
             if is_gold && size >= 3.0 {
                 let r = size;
@@ -419,12 +485,15 @@ impl canvas::Program<Message> for TabSparkle {
                     b.move_to(Point::new(center.x, center.y - r));
                     b.line_to(Point::new(center.x, center.y + r));
                 });
-                frame.stroke(&cross, canvas::Stroke {
-                    style: canvas::Style::Solid(color),
-                    width: 1.4,
-                    line_cap: canvas::LineCap::Round,
-                    ..Default::default()
-                });
+                frame.stroke(
+                    &cross,
+                    canvas::Stroke {
+                        style: canvas::Style::Solid(color),
+                        width: 1.4,
+                        line_cap: canvas::LineCap::Round,
+                        ..Default::default()
+                    },
+                );
                 let dot = canvas::Path::circle(center, size * 0.4);
                 frame.fill(&dot, color);
             } else {
@@ -450,9 +519,9 @@ impl canvas::Program<Message> for TabSparkle {
 // stays still otherwise. Animation driven by `time` (shader_time).
 
 pub struct BellIcon {
-    pub time:         f32,
+    pub time: f32,
     pub active_count: u32,
-    pub color:        Color,
+    pub color: Color,
 }
 
 impl canvas::Program<Message> for BellIcon {
@@ -478,8 +547,8 @@ impl canvas::Program<Message> for BellIcon {
         let angle = if self.active_count > 0 {
             let phase = (self.time * std::f32::consts::TAU / 2.4) % std::f32::consts::TAU;
             // Active rocking only in last 30% of each cycle
-            let active_phase = (phase - 0.7 * std::f32::consts::TAU)
-                .max(0.0) / (0.3 * std::f32::consts::TAU);
+            let active_phase =
+                (phase - 0.7 * std::f32::consts::TAU).max(0.0) / (0.3 * std::f32::consts::TAU);
             if active_phase > 0.0 && active_phase < 1.0 {
                 let osc = (active_phase * std::f32::consts::TAU * 3.0).sin();
                 let decay = 1.0 - active_phase;
@@ -525,13 +594,16 @@ impl canvas::Program<Message> for BellIcon {
                 Point::new(s(0.0), s(-2.5)),
             );
         });
-        frame.stroke(&body, canvas::Stroke {
-            style: canvas::Style::Solid(self.color),
-            width: 1.6,
-            line_cap: canvas::LineCap::Round,
-            line_join: canvas::LineJoin::Round,
-            ..canvas::Stroke::default()
-        });
+        frame.stroke(
+            &body,
+            canvas::Stroke {
+                style: canvas::Style::Solid(self.color),
+                width: 1.6,
+                line_cap: canvas::LineCap::Round,
+                line_join: canvas::LineJoin::Round,
+                ..canvas::Stroke::default()
+            },
+        );
 
         // ── Handle nub on top ─────────────────────────────────
         let handle = canvas::Path::new(|b| {
@@ -541,13 +613,16 @@ impl canvas::Program<Message> for BellIcon {
             b.line_to(Point::new(s(-1.0), s(-4.0)));
             b.close();
         });
-        frame.stroke(&handle, canvas::Stroke {
-            style: canvas::Style::Solid(self.color),
-            width: 1.6,
-            line_cap: canvas::LineCap::Round,
-            line_join: canvas::LineJoin::Round,
-            ..canvas::Stroke::default()
-        });
+        frame.stroke(
+            &handle,
+            canvas::Stroke {
+                style: canvas::Style::Solid(self.color),
+                width: 1.6,
+                line_cap: canvas::LineCap::Round,
+                line_join: canvas::LineJoin::Round,
+                ..canvas::Stroke::default()
+            },
+        );
 
         // ── Clapper arc beneath rim ───────────────────────────
         let clapper = canvas::Path::new(|b| {
@@ -558,12 +633,15 @@ impl canvas::Program<Message> for BellIcon {
                 Point::new(s(2.0), s(9.5)),
             );
         });
-        frame.stroke(&clapper, canvas::Stroke {
-            style: canvas::Style::Solid(self.color),
-            width: 1.6,
-            line_cap: canvas::LineCap::Round,
-            ..canvas::Stroke::default()
-        });
+        frame.stroke(
+            &clapper,
+            canvas::Stroke {
+                style: canvas::Style::Solid(self.color),
+                width: 1.6,
+                line_cap: canvas::LineCap::Round,
+                ..canvas::Stroke::default()
+            },
+        );
 
         vec![frame.into_geometry()]
     }

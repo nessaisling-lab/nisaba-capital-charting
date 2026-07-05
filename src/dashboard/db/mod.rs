@@ -1,8 +1,8 @@
-pub mod ticker_data;
 pub mod astro;
-pub mod universe;
-pub mod portfolio;
 pub mod paper;
+pub mod portfolio;
+pub mod ticker_data;
+pub mod universe;
 
 use sqlx::PgPool;
 use std::sync::Arc;
@@ -10,10 +10,10 @@ use std::sync::Arc;
 use crate::error::SqlResultExt;
 
 // Re-export everything so existing `use crate::db::*` imports keep working.
-pub use ticker_data::*;
 pub use astro::*;
-pub use universe::*;
 pub use portfolio::*;
+pub use ticker_data::*;
+pub use universe::*;
 
 // ---------------------------------------------------------------------------
 // Database connection
@@ -36,7 +36,9 @@ pub async fn load_tickers(pool: Arc<PgPool>) -> Result<Vec<String>, String> {
     sqlx::query_scalar::<_, String>(
         "SELECT ticker FROM tickers WHERE active = true ORDER BY ticker ASC",
     )
-    .fetch_all(pool.as_ref()).await.ctx("load_tickers")
+    .fetch_all(pool.as_ref())
+    .await
+    .ctx("load_tickers")
 }
 
 // ---------------------------------------------------------------------------
@@ -50,13 +52,12 @@ pub async fn fetch_ipo_date(
     pool: Arc<PgPool>,
     ticker: String,
 ) -> Result<Option<chrono::NaiveDate>, String> {
-    let row: Option<(Option<chrono::NaiveDate>,)> = sqlx::query_as(
-        "SELECT ipo_date FROM company_metadata WHERE ticker = $1 LIMIT 1",
-    )
-    .bind(&ticker)
-    .fetch_optional(pool.as_ref())
-    .await
-    .ctx("fetch_ipo_date")?;
+    let row: Option<(Option<chrono::NaiveDate>,)> =
+        sqlx::query_as("SELECT ipo_date FROM company_metadata WHERE ticker = $1 LIMIT 1")
+            .bind(&ticker)
+            .fetch_optional(pool.as_ref())
+            .await
+            .ctx("fetch_ipo_date")?;
     Ok(row.and_then(|r| r.0))
 }
 
@@ -84,23 +85,16 @@ pub async fn search_tickers(
 // Settings key-value store
 // ---------------------------------------------------------------------------
 
-pub async fn fetch_settings(
-    pool: Arc<PgPool>,
-) -> Result<Vec<(String, String)>, String> {
-    let rows: Vec<(String, String)> = sqlx::query_as(
-        "SELECT key, value FROM settings ORDER BY key",
-    )
-    .fetch_all(pool.as_ref())
-    .await
-    .ctx("fetch_settings")?;
+pub async fn fetch_settings(pool: Arc<PgPool>) -> Result<Vec<(String, String)>, String> {
+    let rows: Vec<(String, String)> =
+        sqlx::query_as("SELECT key, value FROM settings ORDER BY key")
+            .fetch_all(pool.as_ref())
+            .await
+            .ctx("fetch_settings")?;
     Ok(rows)
 }
 
-pub async fn upsert_setting(
-    pool: Arc<PgPool>,
-    key: String,
-    value: String,
-) -> Result<(), String> {
+pub async fn upsert_setting(pool: Arc<PgPool>, key: String, value: String) -> Result<(), String> {
     sqlx::query(
         "INSERT INTO settings (key, value) VALUES ($1, $2)
          ON CONFLICT (key) DO UPDATE SET value = $2",

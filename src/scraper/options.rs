@@ -32,7 +32,7 @@ struct PolygonOptionsRefResponse {
 struct PolygonOptionRef {
     #[allow(dead_code)]
     ticker: String,
-    contract_type: String,  // "call" or "put"
+    contract_type: String, // "call" or "put"
 }
 
 #[derive(Debug, Deserialize)]
@@ -90,10 +90,12 @@ async fn probe_options_access(
     client: &reqwest::Client,
     api_key: &str,
 ) -> Result<bool> {
-    let url = format!(
-        "https://api.polygon.io/v3/reference/options/{ticker}?limit=1&apiKey={api_key}"
-    );
-    let resp = client.get(&url).send().await
+    let url =
+        format!("https://api.polygon.io/v3/reference/options/{ticker}?limit=1&apiKey={api_key}");
+    let resp = client
+        .get(&url)
+        .send()
+        .await
         .context("Polygon probe request failed")?;
 
     match resp.status().as_u16() {
@@ -120,7 +122,9 @@ async fn fetch_options_pcr(
     .await
     .unwrap_or(false);
 
-    if exists { return Ok(()); }
+    if exists {
+        return Ok(());
+    }
 
     // Fetch options chain reference (contract list) — free on all Polygon tiers
     // Returns contract tickers like "O:AAPL250417C00150000"
@@ -131,7 +135,10 @@ async fn fetch_options_pcr(
          &apiKey={api_key}"
     );
 
-    let resp = client.get(&url).send().await
+    let resp = client
+        .get(&url)
+        .send()
+        .await
         .context("Polygon reference request failed")?;
 
     if !resp.status().is_success() {
@@ -140,7 +147,9 @@ async fn fetch_options_pcr(
         anyhow::bail!("Polygon returned HTTP {status}: {body}");
     }
 
-    let body: PolygonOptionsRefResponse = resp.json().await
+    let body: PolygonOptionsRefResponse = resp
+        .json()
+        .await
         .context("Failed to parse Polygon options reference response")?;
 
     if body.status != "OK" && body.status != "DELAYED" {
@@ -153,8 +162,14 @@ async fn fetch_options_pcr(
     };
 
     // Count contracts by type for a simple put/call ratio estimate
-    let call_count = contracts.iter().filter(|c| c.contract_type == "call").count() as i64;
-    let put_count  = contracts.iter().filter(|c| c.contract_type == "put").count() as i64;
+    let call_count = contracts
+        .iter()
+        .filter(|c| c.contract_type == "call")
+        .count() as i64;
+    let put_count = contracts
+        .iter()
+        .filter(|c| c.contract_type == "put")
+        .count() as i64;
 
     // Fetch yesterday's grouped daily data for actual volume
     let prev_day = (Utc::now() - chrono::Duration::days(1))
@@ -168,12 +183,11 @@ async fn fetch_options_pcr(
     );
 
     // Use reference-based estimates if grouped daily fetch fails
-    let (call_volume, put_volume) = match fetch_grouped_options_volume(
-        ticker, &prev_day, client, api_key
-    ).await {
-        Ok((cv, pv)) => (cv, pv),
-        Err(_) => (call_count, put_count),  // Fall back to contract count ratio
-    };
+    let (call_volume, put_volume) =
+        match fetch_grouped_options_volume(ticker, &prev_day, client, api_key).await {
+            Ok((cv, pv)) => (cv, pv),
+            Err(_) => (call_count, put_count), // Fall back to contract count ratio
+        };
 
     let put_call_ratio: Option<rust_decimal::Decimal> = if call_volume > 0 {
         let ratio = put_volume as f64 / call_volume as f64;
@@ -218,18 +232,24 @@ async fn fetch_grouped_options_volume(
          &apiKey={api_key}"
     );
 
-    let resp = client.get(&url).send().await
+    let resp = client
+        .get(&url)
+        .send()
+        .await
         .context("Polygon grouped daily request failed")?;
 
     if !resp.status().is_success() {
         anyhow::bail!("Polygon grouped returned HTTP {}", resp.status());
     }
 
-    let body: PolygonDailyAggsResponse = resp.json().await
+    let body: PolygonDailyAggsResponse = resp
+        .json()
+        .await
         .context("Failed to parse Polygon daily aggs")?;
 
     let results = body.results.unwrap_or_default();
-    let total_volume: i64 = results.iter()
+    let total_volume: i64 = results
+        .iter()
         .filter_map(|r| r.volume)
         .map(|v| v as i64)
         .sum();

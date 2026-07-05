@@ -21,8 +21,11 @@ where
         match op().await {
             Ok(v) => return Ok(v),
             Err(e) => {
-                eprintln!("[retry] {label} attempt {} failed: {e} — sleeping {:?}",
-                    attempt + 1, sleep);
+                eprintln!(
+                    "[retry] {label} attempt {} failed: {e} — sleeping {:?}",
+                    attempt + 1,
+                    sleep
+                );
                 tokio::time::sleep(*sleep).await;
             }
         }

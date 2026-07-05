@@ -17,9 +17,14 @@ const SEC_LATEST_URL: &str =
 
 pub async fn fetch_all(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) -> Result<()> {
     // SEC requires a descriptive User-Agent
-    let resp = match client.get(SEC_LATEST_URL)
-        .header("User-Agent", "NisabaEngine PursuitNYC/0.1 contact@pursuit.org")
-        .send().await
+    let resp = match client
+        .get(SEC_LATEST_URL)
+        .header(
+            "User-Agent",
+            "NisabaEngine PursuitNYC/0.1 contact@pursuit.org",
+        )
+        .send()
+        .await
     {
         Ok(r) if r.status().is_success() => r,
         Ok(r) => {
@@ -59,7 +64,9 @@ pub async fn fetch_all(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) ->
         .bind(format!("SEC {} filings (last-40 firehose)", form))
         .execute(pool.as_ref())
         .await;
-        if r.is_ok() { total += 1; }
+        if r.is_ok() {
+            total += 1;
+        }
     }
     println!("[sec_recent] done — {} form-type counts stored", total);
     Ok(())

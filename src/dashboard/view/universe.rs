@@ -1,13 +1,15 @@
 use iced::widget::canvas::Canvas;
-use iced::widget::{button, column, container, pick_list, row, rule, text, text_input, Column, Row};
+use iced::widget::{
+    button, column, container, pick_list, row, rule, text, text_input, Column, Row,
+};
 
 use super::shared::explain;
 use iced::{Alignment, Element, Length};
 
+use super::shared::{eyebrow, gutter_scroll, section_rule};
 use crate::font;
 use crate::heatmap::SectorHeatMap;
 use crate::state::{Dashboard, Message, UniverseSortCol};
-use super::shared::{eyebrow, gutter_scroll, section_rule};
 use crate::theme;
 
 impl Dashboard {
@@ -55,23 +57,18 @@ impl Dashboard {
         // Sector filter — v11.3: pick_list dropdown ("All" sentinel maps to None)
         let mut sector_options: Vec<String> = vec!["All".to_string()];
         sector_options.extend(self.universe_sectors.iter().cloned());
-        let sector_selected = self.universe_filter_sector.clone()
+        let sector_selected = self
+            .universe_filter_sector
+            .clone()
             .unwrap_or_else(|| "All".to_string());
-        let sector_picker = pick_list(
-            sector_options,
-            Some(sector_selected),
-            |s: String| {
-                Message::UniverseFilterSector(if s == "All" { None } else { Some(s) })
-            },
-        )
+        let sector_picker = pick_list(sector_options, Some(sector_selected), |s: String| {
+            Message::UniverseFilterSector(if s == "All" { None } else { Some(s) })
+        })
         .text_size(theme::text_sm());
 
-        let sector_bar: Row<Message> = row![
-            text("Sector:").size(theme::text_sm()),
-            sector_picker,
-        ]
-        .spacing(8)
-        .align_y(Alignment::Center);
+        let sector_bar: Row<Message> = row![text("Sector:").size(theme::text_sm()), sector_picker,]
+            .spacing(8)
+            .align_y(Alignment::Center);
 
         // Pagination
         let pagination = row![
@@ -89,17 +86,22 @@ impl Dashboard {
                 .into()
         } else {
             // Sortable column header helper
-            let sort_hdr = |label: &str, col: UniverseSortCol, width: Length| -> Element<'_, Message> {
-                let indicator = if self.universe_sort_col == col {
-                    if self.universe_sort_asc { " ▲" } else { " ▼" }
-                } else {
-                    ""
+            let sort_hdr =
+                |label: &str, col: UniverseSortCol, width: Length| -> Element<'_, Message> {
+                    let indicator = if self.universe_sort_col == col {
+                        if self.universe_sort_asc {
+                            " ▲"
+                        } else {
+                            " ▼"
+                        }
+                    } else {
+                        ""
+                    };
+                    button(text(format!("{label}{indicator}")).size(theme::text_sm()))
+                        .on_press(Message::UniverseSort(col))
+                        .width(width)
+                        .into()
                 };
-                button(text(format!("{label}{indicator}")).size(theme::text_sm()))
-                    .on_press(Message::UniverseSort(col))
-                    .width(width)
-                    .into()
-            };
             // v11.5.C1+C2 — canonical explain() helper for all column headers
             let hdr = row![
                 explain(
@@ -237,7 +239,9 @@ impl Dashboard {
                                 2 => theme::ZONE_NEUTRAL,
                                 _ => theme::ZONE_MISALIGNED,
                             };
-                            text(dots).size(theme::text_xs()).color(badge_color)
+                            text(dots)
+                                .size(theme::text_xs())
+                                .color(badge_color)
                                 .width(Length::Fixed(theme::sw(46.0)))
                         },
                     ]
@@ -273,8 +277,7 @@ impl Dashboard {
                 .on_input(Message::UniverseSearchChanged)
                 .size(theme::text_sm())
                 .width(Length::Fixed(240.0)),
-            button(text("Export CSV").size(theme::text_sm()))
-                .on_press(Message::ExportUniverseCsv),
+            button(text("Export CSV").size(theme::text_sm())).on_press(Message::ExportUniverseCsv),
         ]
         .spacing(6)
         .align_y(Alignment::Center);
@@ -341,10 +344,10 @@ impl Dashboard {
                 text("Zone")
                     .size(theme::text_base())
                     .width(Length::Fixed(110.0)),
-                text("Was")
+                text("Was").size(theme::text_base()).width(Length::Fill),
+                text("")
                     .size(theme::text_base())
-                    .width(Length::Fill),
-                text("").size(theme::text_base()).width(Length::Fixed(130.0)),
+                    .width(Length::Fixed(130.0)),
             ]
             .spacing(8);
             let alert_rows: Vec<Element<Message>> = self
@@ -407,7 +410,9 @@ impl Dashboard {
                 row![
                     text(heading).font(font::DISPLAY).size(theme::text_lg()),
                     action_bar,
-                ].spacing(12).align_y(Alignment::Center),
+                ]
+                .spacing(12)
+                .align_y(Alignment::Center),
                 rule::horizontal(1),
                 hdr,
                 rule::horizontal(1),

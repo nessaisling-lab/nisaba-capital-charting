@@ -7,7 +7,7 @@ pub async fn fetch_portfolio(pool: Arc<PgPool>) -> Result<Vec<PortfolioPosition>
     sqlx::query_as(
         "SELECT ticker, shares, avg_cost, notes
          FROM portfolio_positions
-         ORDER BY ticker"
+         ORDER BY ticker",
     )
     .fetch_all(pool.as_ref())
     .await
@@ -44,18 +44,16 @@ pub async fn import_tickers_to_portfolio(
 #[derive(Debug, Clone, sqlx::FromRow)]
 #[allow(dead_code)]
 pub struct PortfolioPnlRow {
-    pub ticker:      String,
-    pub shares:      f32,
-    pub avg_cost:    f32,
-    pub notes:       Option<String>,
-    pub last_close:  Option<rust_decimal::Decimal>,
+    pub ticker: String,
+    pub shares: f32,
+    pub avg_cost: f32,
+    pub notes: Option<String>,
+    pub last_close: Option<rust_decimal::Decimal>,
     pub astro_score: Option<f64>,
     pub astro_label: Option<String>,
 }
 
-pub async fn fetch_portfolio_pnl(
-    pool: Arc<PgPool>,
-) -> Result<Vec<PortfolioPnlRow>, String> {
+pub async fn fetch_portfolio_pnl(pool: Arc<PgPool>) -> Result<Vec<PortfolioPnlRow>, String> {
     sqlx::query_as::<_, PortfolioPnlRow>(
         "SELECT pp.ticker, pp.shares, pp.avg_cost, pp.notes,
                 p.close AS last_close,
@@ -83,18 +81,16 @@ pub async fn fetch_portfolio_pnl(
 #[derive(Debug, Clone, sqlx::FromRow)]
 #[allow(dead_code)]
 pub struct TransactionRow {
-    pub id:         i32,
-    pub ticker:     String,
-    pub action:     String,
-    pub shares:     f32,
-    pub price:      f32,
+    pub id: i32,
+    pub ticker: String,
+    pub action: String,
+    pub shares: f32,
+    pub price: f32,
     pub trade_date: chrono::NaiveDate,
-    pub notes:      Option<String>,
+    pub notes: Option<String>,
 }
 
-pub async fn fetch_transactions(
-    pool: Arc<PgPool>,
-) -> Result<Vec<TransactionRow>, String> {
+pub async fn fetch_transactions(pool: Arc<PgPool>) -> Result<Vec<TransactionRow>, String> {
     sqlx::query_as::<_, TransactionRow>(
         "SELECT id, ticker, action, shares, price, trade_date, notes
          FROM transactions ORDER BY trade_date DESC, id DESC",
@@ -129,10 +125,7 @@ pub async fn insert_transaction(
     .ctx("insert_transaction")
 }
 
-pub async fn delete_transaction(
-    pool: Arc<PgPool>,
-    id: i32,
-) -> Result<(), String> {
+pub async fn delete_transaction(pool: Arc<PgPool>, id: i32) -> Result<(), String> {
     sqlx::query("DELETE FROM transactions WHERE id = $1")
         .bind(id)
         .execute(pool.as_ref())
@@ -147,19 +140,15 @@ pub async fn delete_transaction(
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct NamedWatchlist {
-    pub id:   i32,
+    pub id: i32,
     pub name: String,
 }
 
-pub async fn fetch_named_watchlists(
-    pool: Arc<PgPool>,
-) -> Result<Vec<NamedWatchlist>, String> {
-    sqlx::query_as::<_, NamedWatchlist>(
-        "SELECT id, name FROM watchlists ORDER BY id",
-    )
-    .fetch_all(pool.as_ref())
-    .await
-    .ctx("fetch_named_watchlists")
+pub async fn fetch_named_watchlists(pool: Arc<PgPool>) -> Result<Vec<NamedWatchlist>, String> {
+    sqlx::query_as::<_, NamedWatchlist>("SELECT id, name FROM watchlists ORDER BY id")
+        .fetch_all(pool.as_ref())
+        .await
+        .ctx("fetch_named_watchlists")
 }
 
 pub async fn fetch_watchlist_tickers(
@@ -175,10 +164,7 @@ pub async fn fetch_watchlist_tickers(
     .ctx("fetch_watchlist_tickers")
 }
 
-pub async fn create_watchlist(
-    pool: Arc<PgPool>,
-    name: String,
-) -> Result<NamedWatchlist, String> {
+pub async fn create_watchlist(pool: Arc<PgPool>, name: String) -> Result<NamedWatchlist, String> {
     sqlx::query_as::<_, NamedWatchlist>(
         "INSERT INTO watchlists (name) VALUES ($1) RETURNING id, name",
     )
@@ -210,21 +196,16 @@ pub async fn remove_from_watchlist(
     watchlist_id: i32,
     ticker: String,
 ) -> Result<(), String> {
-    sqlx::query(
-        "DELETE FROM watchlist_members WHERE watchlist_id = $1 AND ticker = $2",
-    )
-    .bind(watchlist_id)
-    .bind(&ticker)
-    .execute(pool.as_ref())
-    .await
-    .ctx("remove_from_watchlist")?;
+    sqlx::query("DELETE FROM watchlist_members WHERE watchlist_id = $1 AND ticker = $2")
+        .bind(watchlist_id)
+        .bind(&ticker)
+        .execute(pool.as_ref())
+        .await
+        .ctx("remove_from_watchlist")?;
     Ok(())
 }
 
-pub async fn delete_watchlist(
-    pool: Arc<PgPool>,
-    watchlist_id: i32,
-) -> Result<(), String> {
+pub async fn delete_watchlist(pool: Arc<PgPool>, watchlist_id: i32) -> Result<(), String> {
     sqlx::query("DELETE FROM watchlists WHERE id = $1")
         .bind(watchlist_id)
         .execute(pool.as_ref())
@@ -298,18 +279,31 @@ pub async fn fetch_wiki_summary(
     pool: Arc<PgPool>,
     ticker: String,
 ) -> Result<Option<WikiSummary>, String> {
-    let row: Option<(String, String, Option<String>, Option<String>, Option<String>, chrono::DateTime<chrono::Utc>)> =
-        sqlx::query_as(
-            "SELECT ticker, title, extract, thumbnail_url, wikipedia_url, fetched_at
+    let row: Option<(
+        String,
+        String,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        chrono::DateTime<chrono::Utc>,
+    )> = sqlx::query_as(
+        "SELECT ticker, title, extract, thumbnail_url, wikipedia_url, fetched_at
              FROM wiki_summary WHERE ticker = $1",
-        )
-        .bind(&ticker)
-        .fetch_optional(pool.as_ref())
-        .await
-        .ctx("fetch_wiki_summary")?;
-    Ok(row.map(|(ticker, title, extract, thumbnail_url, wikipedia_url, fetched_at)| {
-        WikiSummary { ticker, title, extract, thumbnail_url, wikipedia_url, fetched_at }
-    }))
+    )
+    .bind(&ticker)
+    .fetch_optional(pool.as_ref())
+    .await
+    .ctx("fetch_wiki_summary")?;
+    Ok(row.map(
+        |(ticker, title, extract, thumbnail_url, wikipedia_url, fetched_at)| WikiSummary {
+            ticker,
+            title,
+            extract,
+            thumbnail_url,
+            wikipedia_url,
+            fetched_at,
+        },
+    ))
 }
 
 // ---------------------------------------------------------------------------
@@ -317,12 +311,10 @@ pub async fn fetch_wiki_summary(
 // ---------------------------------------------------------------------------
 
 pub async fn fetch_favorites(pool: Arc<PgPool>) -> Result<Vec<String>, String> {
-    sqlx::query_scalar::<_, String>(
-        "SELECT ticker FROM favorites ORDER BY starred_at DESC",
-    )
-    .fetch_all(pool.as_ref())
-    .await
-    .ctx("fetch_favorites")
+    sqlx::query_scalar::<_, String>("SELECT ticker FROM favorites ORDER BY starred_at DESC")
+        .fetch_all(pool.as_ref())
+        .await
+        .ctx("fetch_favorites")
 }
 
 /// v11.6.A — demo-favorites seed. Always ensures the 10 demo tickers are
@@ -331,12 +323,9 @@ pub async fn fetch_favorites(pool: Arc<PgPool>) -> Result<Vec<String>, String> {
 /// favorites menu. Like always."). User-added favorites are preserved —
 /// this only INSERTs missing rows via ON CONFLICT DO NOTHING. Safe to
 /// call on every dashboard launch.
-pub async fn seed_default_favorites_if_empty(
-    pool: Arc<PgPool>,
-) -> Result<Vec<String>, String> {
+pub async fn seed_default_favorites_if_empty(pool: Arc<PgPool>) -> Result<Vec<String>, String> {
     const DEMO_FAVORITES: &[&str] = &[
-        "AAPL", "AMZN", "GOOGL", "JPM", "META",
-        "MSFT", "NVDA", "TSLA", "UNH", "V",
+        "AAPL", "AMZN", "GOOGL", "JPM", "META", "MSFT", "NVDA", "TSLA", "UNH", "V",
     ];
     for t in DEMO_FAVORITES {
         sqlx::query(
@@ -354,13 +343,12 @@ pub async fn seed_default_favorites_if_empty(
 
 /// Toggles star state. Returns the new fav list after the change.
 pub async fn toggle_favorite(pool: Arc<PgPool>, ticker: String) -> Result<Vec<String>, String> {
-    let exists: Option<String> = sqlx::query_scalar(
-        "SELECT ticker FROM favorites WHERE ticker = $1",
-    )
-    .bind(&ticker)
-    .fetch_optional(pool.as_ref())
-    .await
-    .ctx("toggle_favorite check")?;
+    let exists: Option<String> =
+        sqlx::query_scalar("SELECT ticker FROM favorites WHERE ticker = $1")
+            .bind(&ticker)
+            .fetch_optional(pool.as_ref())
+            .await
+            .ctx("toggle_favorite check")?;
 
     if exists.is_some() {
         sqlx::query("DELETE FROM favorites WHERE ticker = $1")
@@ -369,13 +357,11 @@ pub async fn toggle_favorite(pool: Arc<PgPool>, ticker: String) -> Result<Vec<St
             .await
             .ctx("toggle_favorite delete")?;
     } else {
-        sqlx::query(
-            "INSERT INTO favorites (ticker, starred_at) VALUES ($1, NOW())",
-        )
-        .bind(&ticker)
-        .execute(pool.as_ref())
-        .await
-        .ctx("toggle_favorite insert")?;
+        sqlx::query("INSERT INTO favorites (ticker, starred_at) VALUES ($1, NOW())")
+            .bind(&ticker)
+            .execute(pool.as_ref())
+            .await
+            .ctx("toggle_favorite insert")?;
     }
     fetch_favorites(pool).await
 }

@@ -1,9 +1,9 @@
 use iced::widget::{button, column, row, text, Column};
 use iced::{Alignment, Element, Length};
 
+use super::shared::{eyebrow, gutter_scroll, link_button, section_rule};
 use crate::font;
 use crate::helpers::{describe_8k_items, format_market_value, format_shares};
-use super::shared::{eyebrow, gutter_scroll, link_button, section_rule};
 use crate::state::{Dashboard, Message};
 use crate::theme;
 
@@ -12,8 +12,14 @@ impl Dashboard {
         // ── 8-K Filings ─────────────────────────────────────
         let filings_section = if self.filings_8k.is_empty() {
             column![
-                text("Recent 8-K Filings").font(font::DISPLAY).size(theme::text_md()),
-                text(format!("No recent filings loaded for {} yet.", self.selected_ticker)).size(theme::text_base()),
+                text("Recent 8-K Filings")
+                    .font(font::DISPLAY)
+                    .size(theme::text_md()),
+                text(format!(
+                    "No recent filings loaded for {} yet.",
+                    self.selected_ticker
+                ))
+                .size(theme::text_base()),
                 text("Material events (earnings, M&A, leadership changes) appear here.")
                     .size(theme::text_sm()),
             ]
@@ -36,8 +42,7 @@ impl Dashboard {
                         text(desc).size(theme::text_base()).width(Length::Fill),
                         button(text("Copy").size(theme::text_sm()))
                             .on_press(Message::CopyText(url.clone())),
-                        button(text("Open").size(theme::text_sm()))
-                            .on_press(Message::OpenUrl(url)),
+                        button(text("Open").size(theme::text_sm())).on_press(Message::OpenUrl(url)),
                     ]
                     .spacing(8)
                     .align_y(Alignment::Center)
@@ -45,7 +50,9 @@ impl Dashboard {
                 })
                 .collect();
             column![
-                text("Recent 8-K Filings").font(font::DISPLAY).size(theme::text_md()),
+                text("Recent 8-K Filings")
+                    .font(font::DISPLAY)
+                    .size(theme::text_md()),
                 gutter_scroll(Column::with_children(filing_rows).spacing(4), 100.0),
             ]
             .spacing(4)
@@ -54,8 +61,14 @@ impl Dashboard {
         // ── News Headlines ──────────────────────────────────
         let news_section = if self.news.is_empty() {
             column![
-                text("Recent News").font(font::DISPLAY).size(theme::text_md()),
-                text(format!("No headlines loaded for {} yet.", self.selected_ticker)).size(theme::text_base()),
+                text("Recent News")
+                    .font(font::DISPLAY)
+                    .size(theme::text_md()),
+                text(format!(
+                    "No headlines loaded for {} yet.",
+                    self.selected_ticker
+                ))
+                .size(theme::text_base()),
                 text("News articles are fetched from Finnhub during scraper runs.")
                     .size(theme::text_sm()),
             ]
@@ -72,17 +85,16 @@ impl Dashboard {
                     row![
                         text(format!("[{date}]"))
                             .size(theme::text_base())
-                            .width(Length::Fixed(52.0)),
+                            .width(Length::Shrink),
                         text(source.to_string())
                             .size(theme::text_base())
-                            .width(Length::Fixed(72.0)),
+                            .width(Length::Shrink),
                         text(&n.headline)
                             .size(theme::text_base())
                             .width(Length::Fill),
                         button(text("Copy").size(theme::text_sm()))
                             .on_press(Message::CopyText(copy_text)),
-                        button(text("Open").size(theme::text_sm()))
-                            .on_press(Message::OpenUrl(url)),
+                        button(text("Open").size(theme::text_sm())).on_press(Message::OpenUrl(url)),
                     ]
                     .spacing(6)
                     .align_y(Alignment::Center)
@@ -92,14 +104,15 @@ impl Dashboard {
             // Sentiment badge from AlphaVantage sentiment_scores
             let sentiment_badge: Element<'_, Message> = if let Some(ref s) = self.sentiment {
                 let (badge_color, badge_text) = match s.sentiment_label.as_deref() {
-                    Some("Bullish")         => (theme::ZONE_OPTIMAL,     "Bullish"),
-                    Some("Somewhat-Bullish") => (theme::ZONE_FAVORABLE,  "Somewhat Bullish"),
-                    Some("Neutral")         => (theme::ZONE_NEUTRAL,     "Neutral"),
-                    Some("Somewhat-Bearish") => (theme::ZONE_UNFAVORABLE,"Somewhat Bearish"),
-                    Some("Bearish")         => (theme::ZONE_MISALIGNED,  "Bearish"),
+                    Some("Bullish") => (theme::ZONE_OPTIMAL, "Bullish"),
+                    Some("Somewhat-Bullish") => (theme::ZONE_FAVORABLE, "Somewhat Bullish"),
+                    Some("Neutral") => (theme::ZONE_NEUTRAL, "Neutral"),
+                    Some("Somewhat-Bearish") => (theme::ZONE_UNFAVORABLE, "Somewhat Bearish"),
+                    Some("Bearish") => (theme::ZONE_MISALIGNED, "Bearish"),
                     _ => (theme::ZONE_NEUTRAL, "Unknown"),
                 };
-                let score_str = s.sentiment_score
+                let score_str = s
+                    .sentiment_score
                     .as_ref()
                     .map(|v| format!("{v}"))
                     .unwrap_or_default();
@@ -112,9 +125,13 @@ impl Dashboard {
             };
 
             let news_header = row![
-                text("Recent News").font(font::DISPLAY).size(theme::text_md()),
+                text("Recent News")
+                    .font(font::DISPLAY)
+                    .size(theme::text_md()),
                 sentiment_badge,
-            ].spacing(6).align_y(Alignment::Center);
+            ]
+            .spacing(6)
+            .align_y(Alignment::Center);
 
             column![
                 news_header,
@@ -126,8 +143,14 @@ impl Dashboard {
         // ── Insider Trades ──────────────────────────────────
         let insider_section = if self.insider_trades.is_empty() {
             column![
-                text("Recent Insider Trades").font(font::DISPLAY).size(theme::text_md()),
-                text(format!("No Form 4 insider transactions loaded for {} yet.", self.selected_ticker)).size(theme::text_base()),
+                text("Recent Insider Trades")
+                    .font(font::DISPLAY)
+                    .size(theme::text_md()),
+                text(format!(
+                    "No Form 4 insider transactions loaded for {} yet.",
+                    self.selected_ticker
+                ))
+                .size(theme::text_base()),
                 text("Insider buys and sells are fetched from SEC EDGAR.").size(theme::text_sm()),
             ]
             .spacing(4)
@@ -155,18 +178,29 @@ impl Dashboard {
                         text(t.transaction_date.to_string()).width(Length::FillPortion(2)),
                         iced::widget::container(link_button(&t.insider_name, search_url))
                             .width(Length::FillPortion(4)),
-                        text(t.insider_title.as_deref().unwrap_or("—")).width(Length::FillPortion(3)),
-                        text(if t.transaction_type == "A" { "Buy" } else { "Sell" })
-                            .width(Length::FillPortion(1)),
-                        text(format!("{:.0}", t.shares)).font(font::INTER).width(Length::FillPortion(2)),
-                        text(format!("${:.2}", t.price_per_share)).font(font::INTER).width(Length::FillPortion(2)),
+                        text(t.insider_title.as_deref().unwrap_or("—"))
+                            .width(Length::FillPortion(3)),
+                        text(if t.transaction_type == "A" {
+                            "Buy"
+                        } else {
+                            "Sell"
+                        })
+                        .width(Length::FillPortion(1)),
+                        text(format!("{:.0}", t.shares))
+                            .font(font::INTER)
+                            .width(Length::FillPortion(2)),
+                        text(format!("${:.2}", t.price_per_share))
+                            .font(font::INTER)
+                            .width(Length::FillPortion(2)),
                     ]
                     .spacing(8)
                     .into()
                 })
                 .collect();
             column![
-                text("Recent Insider Trades").font(font::DISPLAY).size(theme::text_md()),
+                text("Recent Insider Trades")
+                    .font(font::DISPLAY)
+                    .size(theme::text_md()),
                 hdr,
                 gutter_scroll(Column::with_children(trade_rows).spacing(4), 130.0),
             ]
@@ -176,8 +210,14 @@ impl Dashboard {
         // ── Institutional Holdings ──────────────────────────
         let holdings_section = if self.holdings.is_empty() {
             column![
-                text("Top Institutional Holders").font(font::DISPLAY).size(theme::text_md()),
-                text(format!("No institutional holdings loaded for {} yet.", self.selected_ticker)).size(theme::text_base()),
+                text("Top Institutional Holders")
+                    .font(font::DISPLAY)
+                    .size(theme::text_md()),
+                text(format!(
+                    "No institutional holdings loaded for {} yet.",
+                    self.selected_ticker
+                ))
+                .size(theme::text_base()),
                 text("The scraper fetches 13F filings from SEC EDGAR.").size(theme::text_sm()),
             ]
             .spacing(4)
@@ -200,8 +240,12 @@ impl Dashboard {
                     row![
                         iced::widget::container(link_button(&h.institution_name, search_url))
                             .width(Length::FillPortion(4)),
-                        text(format_shares(h.shares_held)).font(font::INTER).width(Length::FillPortion(3)),
-                        text(format_market_value(&h.market_value)).font(font::INTER).width(Length::FillPortion(3)),
+                        text(format_shares(h.shares_held))
+                            .font(font::INTER)
+                            .width(Length::FillPortion(3)),
+                        text(format_market_value(&h.market_value))
+                            .font(font::INTER)
+                            .width(Length::FillPortion(3)),
                         text(h.report_period.to_string()).width(Length::FillPortion(2)),
                     ]
                     .spacing(8)
@@ -209,7 +253,9 @@ impl Dashboard {
                 })
                 .collect();
             column![
-                text("Top Institutional Holders").font(font::DISPLAY).size(theme::text_md()),
+                text("Top Institutional Holders")
+                    .font(font::DISPLAY)
+                    .size(theme::text_md()),
                 hdr,
                 gutter_scroll(Column::with_children(holding_rows).spacing(4), 120.0),
             ]
@@ -231,10 +277,20 @@ impl Dashboard {
                 self.rss_articles.iter().collect();
             sorted_articles.sort_by(|a, b| {
                 let a_relevant = a.headline.to_uppercase().contains(&ticker_upper)
-                    || a.summary.as_deref().unwrap_or("").to_uppercase().contains(&ticker_upper);
+                    || a.summary
+                        .as_deref()
+                        .unwrap_or("")
+                        .to_uppercase()
+                        .contains(&ticker_upper);
                 let b_relevant = b.headline.to_uppercase().contains(&ticker_upper)
-                    || b.summary.as_deref().unwrap_or("").to_uppercase().contains(&ticker_upper);
-                b_relevant.cmp(&a_relevant).then(b.published_at.cmp(&a.published_at))
+                    || b.summary
+                        .as_deref()
+                        .unwrap_or("")
+                        .to_uppercase()
+                        .contains(&ticker_upper);
+                b_relevant
+                    .cmp(&a_relevant)
+                    .then(b.published_at.cmp(&a.published_at))
             });
 
             let rss_items: Vec<Element<Message>> = sorted_articles
@@ -243,7 +299,11 @@ impl Dashboard {
                     let date = a.published_at.format("%b %d").to_string();
                     let link = a.link.clone();
                     let is_relevant = a.headline.to_uppercase().contains(&ticker_upper)
-                        || a.summary.as_deref().unwrap_or("").to_uppercase().contains(&ticker_upper);
+                        || a.summary
+                            .as_deref()
+                            .unwrap_or("")
+                            .to_uppercase()
+                            .contains(&ticker_upper);
                     let mut headline_text = text(&a.headline)
                         .size(theme::text_base())
                         .width(Length::Fill);
@@ -253,13 +313,13 @@ impl Dashboard {
                     row![
                         text(format!("[{date}]"))
                             .size(theme::text_base())
-                            .width(Length::Fixed(52.0)),
+                            .width(Length::Shrink),
                         text(&a.feed_source)
                             .size(theme::text_base())
-                            .width(Length::Fixed(90.0)),
+                            .width(Length::Shrink),
                         text(&a.category)
                             .size(theme::text_xs())
-                            .width(Length::Fixed(60.0)),
+                            .width(Length::Shrink),
                         headline_text,
                         button(text("Open").size(theme::text_sm()))
                             .on_press(Message::OpenUrl(link)),
@@ -270,7 +330,9 @@ impl Dashboard {
                 })
                 .collect();
             column![
-                text("Market News (RSS — 25 sources)").font(font::DISPLAY).size(theme::text_md()),
+                text("Market News (RSS — 25 sources)")
+                    .font(font::DISPLAY)
+                    .size(theme::text_md()),
                 gutter_scroll(Column::with_children(rss_items).spacing(4), 180.0),
             ]
             .spacing(4)
@@ -279,7 +341,9 @@ impl Dashboard {
         // ── GDELT Geopolitical Events ───────────────────────
         let gdelt_section = if self.gdelt_events.is_empty() {
             column![
-                text("Geopolitical Events (GDELT)").font(font::DISPLAY).size(theme::text_md()),
+                text("Geopolitical Events (GDELT)")
+                    .font(font::DISPLAY)
+                    .size(theme::text_md()),
                 text("No geopolitical events loaded yet. Run the scraper to fetch from GDELT.")
                     .size(theme::text_sm()),
             ]
@@ -295,7 +359,10 @@ impl Dashboard {
                     let url = ev.url.clone();
 
                     // Tone coloring: negative = red, neutral = gray, positive = green
-                    let tone_str = ev.tone.map(|t| format!("{t:+.1}")).unwrap_or_else(|| "—".into());
+                    let tone_str = ev
+                        .tone
+                        .map(|t| format!("{t:+.1}"))
+                        .unwrap_or_else(|| "—".into());
                     let tone_color = match ev.tone {
                         Some(t) if t > 2.0 => theme::ZONE_OPTIMAL,
                         Some(t) if t > 0.0 => theme::ZONE_FAVORABLE,
@@ -307,22 +374,19 @@ impl Dashboard {
                     row![
                         text(format!("[{date}]"))
                             .size(theme::text_base())
-                            .width(Length::Fixed(100.0)),
+                            .width(Length::Shrink),
                         text(country)
                             .size(theme::text_xs())
-                            .width(Length::Fixed(36.0)),
+                            .width(Length::Shrink),
                         text(tone_str)
                             .size(theme::text_xs())
                             .color(tone_color)
-                            .width(Length::Fixed(42.0)),
-                        text(&ev.title)
-                            .size(theme::text_base())
-                            .width(Length::Fill),
+                            .width(Length::Shrink),
+                        text(&ev.title).size(theme::text_base()).width(Length::Fill),
                         text(domain)
                             .size(theme::text_xs())
-                            .width(Length::Fixed(90.0)),
-                        button(text("Open").size(theme::text_sm()))
-                            .on_press(Message::OpenUrl(url)),
+                            .width(Length::Shrink),
+                        button(text("Open").size(theme::text_sm())).on_press(Message::OpenUrl(url)),
                     ]
                     .spacing(6)
                     .align_y(Alignment::Center)
@@ -330,7 +394,9 @@ impl Dashboard {
                 })
                 .collect();
             column![
-                text("Geopolitical Events (GDELT)").font(font::DISPLAY).size(theme::text_md()),
+                text("Geopolitical Events (GDELT)")
+                    .font(font::DISPLAY)
+                    .size(theme::text_md()),
                 gutter_scroll(Column::with_children(gdelt_items).spacing(4), 160.0),
             ]
             .spacing(4)

@@ -12,8 +12,8 @@ use super::aspects::{
     ActiveAspect, DignityState, APPLYING_MULTIPLIER, MERCURY_RX_CAP, SEPARATING_MULTIPLIER,
 };
 use super::ephemeris::{
-    date_to_jdn, jdn_to_t, longitude_to_sign, moon_phase_angle,
-    moon_phase_name, snapshot_all, Planet, PlanetSnapshot,
+    date_to_jdn, jdn_to_t, longitude_to_sign, moon_phase_angle, moon_phase_name, snapshot_all,
+    Planet, PlanetSnapshot,
 };
 use super::swisseph_bridge;
 
@@ -25,11 +25,11 @@ static SWE_LOCK: Mutex<()> = Mutex::new(());
 // ---------------------------------------------------------------------------
 
 pub struct NatalChart {
-    pub ticker:     String,
-    pub ipo_date:   NaiveDate,
-    pub positions:  Vec<PlanetSnapshot>,
+    pub ticker: String,
+    pub ipo_date: NaiveDate,
+    pub positions: Vec<PlanetSnapshot>,
     /// v11.4 (Wave 6.B3) — Ascendant longitude (NYSE coords) for Arabic Parts.
-    pub ascendant:  Option<f64>,
+    pub ascendant: Option<f64>,
 }
 
 impl NatalChart {
@@ -48,8 +48,14 @@ impl NatalChart {
         let (positions, ascendant) = {
             let _lock = SWE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
             let precise = swisseph_bridge::snapshot_all_precise(jdn);
-            let pos = if precise.len() >= 10 { precise } else { snapshot_all(jdn) };
-            let asc = swisseph_bridge::compute_houses_nyse(jdn).ok().map(|h| h.ascendant);
+            let pos = if precise.len() >= 10 {
+                precise
+            } else {
+                snapshot_all(jdn)
+            };
+            let asc = swisseph_bridge::compute_houses_nyse(jdn)
+                .ok()
+                .map(|h| h.ascendant);
             (pos, asc)
         };
         NatalChart {
@@ -61,7 +67,8 @@ impl NatalChart {
     }
 
     pub fn longitude_of(&self, planet: Planet) -> Option<f64> {
-        self.positions.iter()
+        self.positions
+            .iter()
             .find(|p| p.planet == planet)
             .map(|p| p.longitude)
     }
@@ -72,20 +79,20 @@ impl NatalChart {
 // ---------------------------------------------------------------------------
 
 pub struct TransitScore {
-    pub ticker:           String,
-    pub score_date:       NaiveDate,
-    pub astro_score:      f32,
-    pub astro_label:      String,
-    pub moon_phase:       String,
-    pub moon_phase_deg:   f64,
-    pub mercury_rx:       bool,
-    pub active_aspects:   Vec<ActiveAspect>,
+    pub ticker: String,
+    pub score_date: NaiveDate,
+    pub astro_score: f32,
+    pub astro_label: String,
+    pub moon_phase: String,
+    pub moon_phase_deg: f64,
+    pub mercury_rx: bool,
+    pub active_aspects: Vec<ActiveAspect>,
     /// v11.4 (Wave 6.B1) — geometric patterns detected from natal+transit positions.
-    pub patterns:         Vec<super::patterns::AspectPattern>,
+    pub patterns: Vec<super::patterns::AspectPattern>,
     /// v11.4 (Wave 6.B3) — fixed-star conjunctions within 1° orb.
     pub star_activations: Vec<super::fixed_stars::StarActivation>,
     /// v11.4 (Wave 6.B3) — computed Arabic Parts (Fortune, Spirit, Commerce, Substance).
-    pub arabic_parts:     Vec<super::arabic_parts::ArabicPart>,
+    pub arabic_parts: Vec<super::arabic_parts::ArabicPart>,
     /// v11.4 (Wave 6.B3) — transit aspects to Arabic Parts.
     pub part_activations: Vec<super::arabic_parts::PartActivation>,
     /// v11.4 (Wave 6.B4) — eclipse-natal activations (next 12mo + past 6mo echo).
@@ -106,25 +113,32 @@ pub fn compute_transit_score(natal: &NatalChart, score_date: NaiveDate) -> Trans
     let transits = {
         let _lock = SWE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let precise = swisseph_bridge::snapshot_all_precise(jdn);
-        if precise.len() >= 10 { precise } else { snapshot_all(jdn) }
+        if precise.len() >= 10 {
+            precise
+        } else {
+            snapshot_all(jdn)
+        }
     };
 
     // Moon phase (use Swiss Eph Moon position for accuracy)
-    let moon_lon = transits.iter()
+    let moon_lon = transits
+        .iter()
         .find(|s| s.planet == Planet::Moon)
         .map(|s| s.longitude);
-    let sun_lon = transits.iter()
+    let sun_lon = transits
+        .iter()
         .find(|s| s.planet == Planet::Sun)
         .map(|s| s.longitude);
     let moon_phase_deg = match (moon_lon, sun_lon) {
         (Some(m), Some(s)) => super::ephemeris::norm360(m - s),
         _ => moon_phase_angle(t), // fallback to Meeus
     };
-    let moon_phase     = moon_phase_name(moon_phase_deg).to_string();
-    let moon_mod       = moon_phase_modifier(moon_phase_deg);
+    let moon_phase = moon_phase_name(moon_phase_deg).to_string();
+    let moon_mod = moon_phase_modifier(moon_phase_deg);
 
     // Mercury retrograde? Check from snapshot (speed-based via Swiss Eph)
-    let mercury_rx = transits.iter()
+    let mercury_rx = transits
+        .iter()
         .find(|s| s.planet == Planet::Mercury)
         .map(|s| s.retrograde)
         .unwrap_or(false);
@@ -144,14 +158,17 @@ pub fn compute_transit_score(natal: &NatalChart, score_date: NaiveDate) -> Trans
 
     // Get longitude speeds for applying/separating detection
     let _lock = SWE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let speeds: std::collections::HashMap<Planet, f64> = transits.iter()
+    let speeds: std::collections::HashMap<Planet, f64> = transits
+        .iter()
         .filter_map(|s| swisseph_bridge::longitude_speed(s.planet, jdn).map(|spd| (s.planet, spd)))
         .collect();
     drop(_lock);
 
     for transit in &transits {
         // Skip Moon transits for natal comparison (moves too fast, too noisy)
-        if transit.planet == Planet::Moon { continue; }
+        if transit.planet == Planet::Moon {
+            continue;
+        }
 
         let transit_speed = speeds.get(&transit.planet).copied();
         let (transit_sign, _) = longitude_to_sign(transit.longitude);
@@ -161,7 +178,9 @@ pub fn compute_transit_score(natal: &NatalChart, score_date: NaiveDate) -> Trans
 
         for natal_pos in &natal.positions {
             // Skip comparing a planet to itself
-            if transit.planet == natal_pos.planet { continue; }
+            if transit.planet == natal_pos.planet {
+                continue;
+            }
 
             if let Some((aspect_type, orb)) = find_aspect(transit.longitude, natal_pos.longitude) {
                 // Determine applying vs separating
@@ -188,7 +207,11 @@ pub fn compute_transit_score(natal: &NatalChart, score_date: NaiveDate) -> Trans
                 );
 
                 // Apply applying/separating multiplier on top
-                let apply_mult = if applying { APPLYING_MULTIPLIER } else { SEPARATING_MULTIPLIER };
+                let apply_mult = if applying {
+                    APPLYING_MULTIPLIER
+                } else {
+                    SEPARATING_MULTIPLIER
+                };
                 delta = (delta as f64 * apply_mult) as f32;
 
                 // Wave 9.6.2 — Hellenistic time-lord emphasis. If either
@@ -196,8 +219,7 @@ pub fn compute_transit_score(natal: &NatalChart, score_date: NaiveDate) -> Trans
                 // ruler, magnify the aspect by TIME_LORD_MULTIPLIER (1.5×).
                 if let Some(lord) = time_lord {
                     if transit.planet == lord || natal_pos.planet == lord {
-                        delta = (delta as f64
-                            * super::profections::TIME_LORD_MULTIPLIER) as f32;
+                        delta = (delta as f64 * super::profections::TIME_LORD_MULTIPLIER) as f32;
                     }
                 }
 
@@ -207,12 +229,12 @@ pub fn compute_transit_score(natal: &NatalChart, score_date: NaiveDate) -> Trans
 
                 active_aspects.push(ActiveAspect {
                     transit_planet: transit.planet,
-                    transit_sign:   transit_sign.to_string(),
-                    natal_planet:   natal_pos.planet,
-                    natal_sign:     natal_sign.to_string(),
-                    aspect:         aspect_type,
+                    transit_sign: transit_sign.to_string(),
+                    natal_planet: natal_pos.planet,
+                    natal_sign: natal_sign.to_string(),
+                    aspect: aspect_type,
                     orb,
-                    score_delta:    delta,
+                    score_delta: delta,
                     applying,
                     dignity,
                 });
@@ -222,7 +244,10 @@ pub fn compute_transit_score(natal: &NatalChart, score_date: NaiveDate) -> Trans
 
     // Sort aspects by magnitude (most significant first)
     active_aspects.sort_by(|a, b| {
-        b.score_delta.abs().partial_cmp(&a.score_delta.abs()).unwrap_or(std::cmp::Ordering::Equal)
+        b.score_delta
+            .abs()
+            .partial_cmp(&a.score_delta.abs())
+            .unwrap_or(std::cmp::Ordering::Equal)
     });
 
     // v11.4 (Wave 6.B1) — aspect pattern bonus added to delta_sum.
@@ -249,9 +274,8 @@ pub fn compute_transit_score(natal: &NatalChart, score_date: NaiveDate) -> Trans
     // upcoming or recently-past eclipse. Solar eclipses tend toward identity-
     // driving stress, lunar toward emotional/relational themes.
     let upcoming = super::eclipses::upcoming_eclipses();
-    let eclipse_activations = super::eclipses::detect_activations(
-        &upcoming, &natal.positions, score_date,
-    );
+    let eclipse_activations =
+        super::eclipses::detect_activations(&upcoming, &natal.positions, score_date);
     let eclipse_delta = super::eclipses::activation_score_total(&eclipse_activations);
     delta_sum += eclipse_delta;
 
@@ -302,27 +326,30 @@ pub fn compute_transit_score(natal: &NatalChart, score_date: NaiveDate) -> Trans
 
 /// v11.4 (Wave 6.B1) — serialize patterns to JSON for DB storage.
 pub fn patterns_to_json(patterns: &[super::patterns::AspectPattern]) -> serde_json::Value {
-    let arr: Vec<serde_json::Value> = patterns.iter().map(|p| {
-        let bodies: Vec<String> = p.bodies.iter().map(|b| b.name().to_string()).collect();
-        serde_json::json!({
-            "kind":     p.kind.name(),
-            "symbol":   p.kind.symbol(),
-            "bodies":   bodies,
-            "avg_orb":  (p.avg_orb * 10.0).round() / 10.0,
-            "strength": (p.strength * 10.0).round() / 10.0,
-            "is_cross": p.is_cross,
+    let arr: Vec<serde_json::Value> = patterns
+        .iter()
+        .map(|p| {
+            let bodies: Vec<String> = p.bodies.iter().map(|b| b.name().to_string()).collect();
+            serde_json::json!({
+                "kind":     p.kind.name(),
+                "symbol":   p.kind.symbol(),
+                "bodies":   bodies,
+                "avg_orb":  (p.avg_orb * 10.0).round() / 10.0,
+                "strength": (p.strength * 10.0).round() / 10.0,
+                "is_cross": p.is_cross,
+            })
         })
-    }).collect();
+        .collect();
     serde_json::Value::Array(arr)
 }
 
 fn score_label(score: f32) -> &'static str {
     match score as u32 {
-        0..=24  => "Extreme Fear",
+        0..=24 => "Extreme Fear",
         25..=44 => "Fear",
         45..=55 => "Neutral",
         56..=75 => "Greed",
-        _       => "Extreme Greed",
+        _ => "Extreme Greed",
     }
 }
 
@@ -331,21 +358,24 @@ fn score_label(score: f32) -> &'static str {
 // ---------------------------------------------------------------------------
 
 pub fn aspects_to_json(aspects: &[ActiveAspect]) -> serde_json::Value {
-    let arr: Vec<serde_json::Value> = aspects.iter().map(|a| {
-        serde_json::json!({
-            "transit_planet": a.transit_planet.name(),
-            "transit_sign":   a.transit_sign,
-            "natal_planet":   a.natal_planet.name(),
-            "natal_sign":     a.natal_sign,
-            "aspect":         a.aspect.name(),
-            "aspect_symbol":  a.aspect.symbol(),
-            "orb":            (a.orb * 10.0).round() / 10.0,
-            "score_delta":    (a.score_delta * 10.0).round() / 10.0,
-            "effect":         a.effect_label(),
-            "applying":       a.applying,
-            "dignity":        a.dignity.name(),
+    let arr: Vec<serde_json::Value> = aspects
+        .iter()
+        .map(|a| {
+            serde_json::json!({
+                "transit_planet": a.transit_planet.name(),
+                "transit_sign":   a.transit_sign,
+                "natal_planet":   a.natal_planet.name(),
+                "natal_sign":     a.natal_sign,
+                "aspect":         a.aspect.name(),
+                "aspect_symbol":  a.aspect.symbol(),
+                "orb":            (a.orb * 10.0).round() / 10.0,
+                "score_delta":    (a.score_delta * 10.0).round() / 10.0,
+                "effect":         a.effect_label(),
+                "applying":       a.applying,
+                "dignity":        a.dignity.name(),
+            })
         })
-    }).collect();
+        .collect();
     serde_json::Value::Array(arr)
 }
 
@@ -359,38 +389,47 @@ pub fn aspects_from_json(val: &serde_json::Value) -> Vec<ActiveAspect> {
         Some(a) => a,
         None => return vec![],
     };
-    arr.iter().filter_map(|obj| {
-        let transit_planet = Planet::from_name(obj["transit_planet"].as_str()?)?;
-        let natal_planet   = Planet::from_name(obj["natal_planet"].as_str()?)?;
-        let transit_sign   = obj["transit_sign"].as_str()?.to_string();
-        let natal_sign     = obj["natal_sign"].as_str()?.to_string();
-        let aspect = match obj["aspect"].as_str()? {
-            "Conjunction"    => super::aspects::AspectType::Conjunction,
-            "SemiSextile"    => super::aspects::AspectType::SemiSextile,
-            "SemiSquare"     => super::aspects::AspectType::SemiSquare,
-            "Sextile"        => super::aspects::AspectType::Sextile,
-            "Square"         => super::aspects::AspectType::Square,
-            "Trine"          => super::aspects::AspectType::Trine,
-            "Sesquiquadrate" => super::aspects::AspectType::Sesquiquadrate,
-            "Quincunx"       => super::aspects::AspectType::Quincunx,
-            "Opposition"     => super::aspects::AspectType::Opposition,
-            _                => return None,
-        };
-        let orb         = obj["orb"].as_f64().unwrap_or(0.0);
-        let score_delta = obj["score_delta"].as_f64().unwrap_or(0.0) as f32;
-        let applying    = obj["applying"].as_bool().unwrap_or(true);
-        let dignity = match obj["dignity"].as_str() {
-            Some("Domicile")  => DignityState::Domicile,
-            Some("Exalted")   => DignityState::Exaltation,
-            Some("Detriment") => DignityState::Detriment,
-            Some("Fall")      => DignityState::Fall,
-            _                 => DignityState::Peregrine,
-        };
-        Some(ActiveAspect {
-            transit_planet, transit_sign, natal_planet, natal_sign,
-            aspect, orb, score_delta, applying, dignity,
+    arr.iter()
+        .filter_map(|obj| {
+            let transit_planet = Planet::from_name(obj["transit_planet"].as_str()?)?;
+            let natal_planet = Planet::from_name(obj["natal_planet"].as_str()?)?;
+            let transit_sign = obj["transit_sign"].as_str()?.to_string();
+            let natal_sign = obj["natal_sign"].as_str()?.to_string();
+            let aspect = match obj["aspect"].as_str()? {
+                "Conjunction" => super::aspects::AspectType::Conjunction,
+                "SemiSextile" => super::aspects::AspectType::SemiSextile,
+                "SemiSquare" => super::aspects::AspectType::SemiSquare,
+                "Sextile" => super::aspects::AspectType::Sextile,
+                "Square" => super::aspects::AspectType::Square,
+                "Trine" => super::aspects::AspectType::Trine,
+                "Sesquiquadrate" => super::aspects::AspectType::Sesquiquadrate,
+                "Quincunx" => super::aspects::AspectType::Quincunx,
+                "Opposition" => super::aspects::AspectType::Opposition,
+                _ => return None,
+            };
+            let orb = obj["orb"].as_f64().unwrap_or(0.0);
+            let score_delta = obj["score_delta"].as_f64().unwrap_or(0.0) as f32;
+            let applying = obj["applying"].as_bool().unwrap_or(true);
+            let dignity = match obj["dignity"].as_str() {
+                Some("Domicile") => DignityState::Domicile,
+                Some("Exalted") => DignityState::Exaltation,
+                Some("Detriment") => DignityState::Detriment,
+                Some("Fall") => DignityState::Fall,
+                _ => DignityState::Peregrine,
+            };
+            Some(ActiveAspect {
+                transit_planet,
+                transit_sign,
+                natal_planet,
+                natal_sign,
+                aspect,
+                orb,
+                score_delta,
+                applying,
+                dignity,
+            })
         })
-    }).collect()
+        .collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -423,9 +462,14 @@ mod tests {
         let _guard = super::swisseph_bridge::SWE_TEST_LOCK.lock().unwrap();
         // MSFT IPO: March 13, 1986 — Sun should be in Pisces (~22°)
         let chart = NatalChart::compute("MSFT", msft_ipo());
-        let sun_lon = chart.longitude_of(Planet::Sun).expect("Sun position missing");
+        let sun_lon = chart
+            .longitude_of(Planet::Sun)
+            .expect("Sun position missing");
         let (sign, deg) = longitude_to_sign(sun_lon);
-        assert_eq!(sign, "Pisces", "MSFT natal Sun should be in Pisces, got {sign} {deg:.1}°");
+        assert_eq!(
+            sign, "Pisces",
+            "MSFT natal Sun should be in Pisces, got {sign} {deg:.1}°"
+        );
     }
 
     #[test]
@@ -434,8 +478,11 @@ mod tests {
         let chart = NatalChart::compute("MSFT", msft_ipo());
         let today = NaiveDate::from_ymd_opt(2024, 1, 15).unwrap();
         let score = compute_transit_score(&chart, today);
-        assert!(score.astro_score >= 0.0 && score.astro_score <= 100.0,
-            "Score out of range: {}", score.astro_score);
+        assert!(
+            score.astro_score >= 0.0 && score.astro_score <= 100.0,
+            "Score out of range: {}",
+            score.astro_score
+        );
         assert!(!score.moon_phase.is_empty());
     }
 
@@ -444,8 +491,8 @@ mod tests {
         let _guard = super::swisseph_bridge::SWE_TEST_LOCK.lock().unwrap();
         let chart = NatalChart::compute("TSLA", NaiveDate::from_ymd_opt(2010, 6, 29).unwrap());
         let score = compute_transit_score(&chart, NaiveDate::from_ymd_opt(2024, 6, 1).unwrap());
-        let json  = aspects_to_json(&score.active_aspects);
-        let back  = aspects_from_json(&json);
+        let json = aspects_to_json(&score.active_aspects);
+        let back = aspects_from_json(&json);
         assert_eq!(score.active_aspects.len(), back.len());
     }
 }

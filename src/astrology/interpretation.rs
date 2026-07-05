@@ -23,35 +23,35 @@ use super::natal::TransitScore;
 /// A complete horoscope reading for a single ticker on a single date.
 #[derive(Debug, Clone)]
 pub struct HoroscopeReading {
-    pub ticker:           String,
-    pub date:             NaiveDate,
+    pub ticker: String,
+    pub date: NaiveDate,
     /// 2-3 sentence narrative summary of the overall outlook.
-    pub overall_outlook:  String,
+    pub overall_outlook: String,
     /// Dominant thematic energy: "Growth & Expansion", "Caution & Restructuring", etc.
-    pub dominant_theme:   String,
+    pub dominant_theme: String,
     /// Top 3-5 most significant transit interpretations, ranked by magnitude.
-    pub key_transits:     Vec<TransitInterpretation>,
+    pub key_transits: Vec<TransitInterpretation>,
     /// Moon phase interpretation in financial context.
-    pub moon_guidance:    String,
+    pub moon_guidance: String,
     /// Mercury retrograde caution (None if Mercury is direct).
-    pub mercury_warning:  Option<String>,
+    pub mercury_warning: Option<String>,
     /// Timing window: "Favorable window: next 2 weeks" or "Wait for clarity".
-    pub timing_window:    String,
+    pub timing_window: String,
     /// Confidence: how many strong aspects support this reading (0-100).
-    pub confidence:       f32,
+    pub confidence: f32,
 }
 
 /// A single transit aspect interpreted for financial context.
 #[derive(Debug, Clone)]
 pub struct TransitInterpretation {
     /// Human-readable description: "Jupiter trine natal Venus"
-    pub transit_desc:          String,
+    pub transit_desc: String,
     /// What it means in financial terms.
-    pub meaning:               String,
+    pub meaning: String,
     /// Specific financial implication: "Favorable for M&A, new product launches"
-    pub financial_implication:  String,
+    pub financial_implication: String,
     /// Strength indicator: "Strong (applying, exact in 3 days)"
-    pub strength:              String,
+    pub strength: String,
 }
 
 // ---------------------------------------------------------------------------
@@ -61,7 +61,8 @@ pub struct TransitInterpretation {
 /// Generate a complete horoscope reading from a natal chart and transit score.
 pub fn generate_horoscope(score: &TransitScore) -> HoroscopeReading {
     // 1. Interpret the top 3-5 aspects by magnitude
-    let key_transits: Vec<TransitInterpretation> = score.active_aspects
+    let key_transits: Vec<TransitInterpretation> = score
+        .active_aspects
         .iter()
         .take(5)
         .map(interpret_aspect)
@@ -120,11 +121,8 @@ fn interpret_aspect(aspect: &ActiveAspect) -> TransitInterpretation {
         aspect.natal_planet.name(),
     );
 
-    let (meaning, financial) = planet_aspect_meaning(
-        aspect.transit_planet,
-        aspect.natal_planet,
-        aspect.aspect,
-    );
+    let (meaning, financial) =
+        planet_aspect_meaning(aspect.transit_planet, aspect.natal_planet, aspect.aspect);
 
     // Dignity enrichment
     let dignity_note = match aspect.dignity {
@@ -150,7 +148,11 @@ fn interpret_aspect(aspect: &ActiveAspect) -> TransitInterpretation {
     let full_meaning = format!("{}{}", meaning, dignity_note);
 
     // Strength description
-    let apply_str = if aspect.applying { "applying" } else { "separating" };
+    let apply_str = if aspect.applying {
+        "applying"
+    } else {
+        "separating"
+    };
     let orb_str = format!("{:.1}°", aspect.orb);
     let strength_word = if aspect.orb < 1.0 {
         "Very strong"
@@ -196,7 +198,11 @@ fn planet_aspect_meaning(transit: Planet, natal: Planet, aspect: AspectType) -> 
     );
     let challenging = matches!(
         aspect,
-        AspectType::Square | AspectType::Opposition | AspectType::SemiSquare | AspectType::Sesquiquadrate | AspectType::Quincunx
+        AspectType::Square
+            | AspectType::Opposition
+            | AspectType::SemiSquare
+            | AspectType::Sesquiquadrate
+            | AspectType::Quincunx
     );
 
     // Build interpretation from transit planet + aspect quality + natal planet
@@ -707,12 +713,18 @@ fn classify_dominant_theme(aspects: &[ActiveAspect], score: f32) -> String {
         // Theme classification by transit planet
         match a.transit_planet {
             Planet::Jupiter => {
-                if delta > 0.0 { growth_score += delta; }
-                else { caution_score += delta.abs(); }
+                if delta > 0.0 {
+                    growth_score += delta;
+                } else {
+                    caution_score += delta.abs();
+                }
             }
             Planet::Saturn => {
-                if delta < 0.0 { caution_score += delta.abs(); }
-                else { growth_score += delta * 0.5; } // Saturn harmonious = stable growth
+                if delta < 0.0 {
+                    caution_score += delta.abs();
+                } else {
+                    growth_score += delta * 0.5;
+                } // Saturn harmonious = stable growth
             }
             Planet::Pluto => {
                 transformation_score += delta.abs();
@@ -721,16 +733,25 @@ fn classify_dominant_theme(aspects: &[ActiveAspect], score: f32) -> String {
                 innovation_score += delta.abs();
             }
             Planet::Neptune => {
-                if delta > 0.0 { innovation_score += delta * 0.5; }
-                else { caution_score += delta.abs() * 0.5; }
+                if delta > 0.0 {
+                    innovation_score += delta * 0.5;
+                } else {
+                    caution_score += delta.abs() * 0.5;
+                }
             }
             Planet::Mars => {
-                if delta > 0.0 { growth_score += delta * 0.7; }
-                else { caution_score += delta.abs() * 0.7; }
+                if delta > 0.0 {
+                    growth_score += delta * 0.7;
+                } else {
+                    caution_score += delta.abs() * 0.7;
+                }
             }
             Planet::Venus => {
-                if delta > 0.0 { growth_score += delta * 0.8; }
-                else { caution_score += delta.abs() * 0.3; }
+                if delta > 0.0 {
+                    growth_score += delta * 0.8;
+                } else {
+                    caution_score += delta.abs() * 0.3;
+                }
             }
             Planet::NorthNode => {
                 growth_score += delta.abs() * 0.6;
@@ -739,8 +760,11 @@ fn classify_dominant_theme(aspects: &[ActiveAspect], score: f32) -> String {
                 caution_score += delta.abs() * 0.4;
             }
             _ => {
-                if delta > 0.0 { growth_score += delta * 0.3; }
-                else { caution_score += delta.abs() * 0.3; }
+                if delta > 0.0 {
+                    growth_score += delta * 0.3;
+                } else {
+                    caution_score += delta.abs() * 0.3;
+                }
             }
         }
     }
@@ -753,7 +777,8 @@ fn classify_dominant_theme(aspects: &[ActiveAspect], score: f32) -> String {
         (innovation_score, "Innovation & Disruption"),
     ];
 
-    let dominant = max_theme.iter()
+    let dominant = max_theme
+        .iter()
         .max_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal))
         .map(|(_, name)| *name)
         .unwrap_or("Neutral");
@@ -809,10 +834,9 @@ fn compute_timing_window(aspects: &[ActiveAspect], score: f32) -> String {
     let separating_count = aspects.len() - applying_count;
 
     // Tight orb aspects (< 2°) are near-exact — peak energy
-    let tight_applying = aspects.iter()
-        .filter(|a| a.applying && a.orb < 2.0)
-        .count();
-    let tight_favorable = aspects.iter()
+    let tight_applying = aspects.iter().filter(|a| a.applying && a.orb < 2.0).count();
+    let tight_favorable = aspects
+        .iter()
         .filter(|a| a.applying && a.orb < 2.0 && a.score_delta > 0.0)
         .count();
 
@@ -826,11 +850,13 @@ fn compute_timing_window(aspects: &[ActiveAspect], score: f32) -> String {
         format!(
             "Favorable energy building. {} of {} aspects are applying (approaching exact). \
              Conditions improve over the coming days. Good window for strategic action.",
-            applying_count, aspects.len(),
+            applying_count,
+            aspects.len(),
         )
     } else if score >= 45.0 && score <= 55.0 {
         "Neutral window. Neither strongly favorable nor unfavorable. \
-         Wait for directional clarity before making major moves.".to_string()
+         Wait for directional clarity before making major moves."
+            .to_string()
     } else if score < 45.0 && applying_count > separating_count {
         format!(
             "Challenging energy intensifying. {} applying aspects create increasing pressure. \
@@ -839,13 +865,16 @@ fn compute_timing_window(aspects: &[ActiveAspect], score: f32) -> String {
         )
     } else if score < 45.0 && separating_count > applying_count {
         "Challenging period is fading. The worst pressure is passing. \
-         Recovery window opens as aspects separate. Patience rewarded.".to_string()
+         Recovery window opens as aspects separate. Patience rewarded."
+            .to_string()
     } else if separating_count > applying_count {
         "Current energy is dissipating. Effects of recent transits fading. \
-         New cycle approaches. Begin planning for next transit window.".to_string()
+         New cycle approaches. Begin planning for next transit window."
+            .to_string()
     } else {
         "Mixed signals. Some energy building, some fading. \
-         Selective action on high-conviction opportunities.".to_string()
+         Selective action on high-conviction opportunities."
+            .to_string()
     }
 }
 
@@ -887,11 +916,11 @@ fn synthesize_outlook(
     score: f32,
 ) -> String {
     let score_desc = match score as u32 {
-        0..=24  => "deeply unfavorable",
+        0..=24 => "deeply unfavorable",
         25..=44 => "cautionary",
         45..=55 => "neutral",
         56..=75 => "favorable",
-        _       => "strongly favorable",
+        _ => "strongly favorable",
     };
 
     let transit_summary = if key_transits.is_empty() {
@@ -901,8 +930,7 @@ fn synthesize_outlook(
     } else {
         format!(
             "The dominant transits are {} and {}",
-            key_transits[0].transit_desc,
-            key_transits[1].transit_desc,
+            key_transits[0].transit_desc, key_transits[1].transit_desc,
         )
     };
 
@@ -913,16 +941,15 @@ fn synthesize_outlook(
     };
 
     // Extract first sentence of moon guidance
-    let moon_short = moon_guidance.split('.').next().unwrap_or("Moon energy is present");
+    let moon_short = moon_guidance
+        .split('.')
+        .next()
+        .unwrap_or("Moon energy is present");
 
     format!(
         "The astrological outlook is {} with a dominant theme of {}. {}. \
          {}.{}",
-        score_desc,
-        theme,
-        transit_summary,
-        moon_short,
-        mercury_note,
+        score_desc, theme, transit_summary, moon_short, mercury_note,
     )
 }
 
@@ -931,14 +958,18 @@ fn synthesize_outlook(
 // ---------------------------------------------------------------------------
 
 pub fn horoscope_to_json(reading: &HoroscopeReading) -> serde_json::Value {
-    let transits: Vec<serde_json::Value> = reading.key_transits.iter().map(|t| {
-        serde_json::json!({
-            "transit_desc": t.transit_desc,
-            "meaning": t.meaning,
-            "financial_implication": t.financial_implication,
-            "strength": t.strength,
+    let transits: Vec<serde_json::Value> = reading
+        .key_transits
+        .iter()
+        .map(|t| {
+            serde_json::json!({
+                "transit_desc": t.transit_desc,
+                "meaning": t.meaning,
+                "financial_implication": t.financial_implication,
+                "strength": t.strength,
+            })
         })
-    }).collect();
+        .collect();
 
     serde_json::json!({
         "overall_outlook": reading.overall_outlook,
@@ -951,7 +982,11 @@ pub fn horoscope_to_json(reading: &HoroscopeReading) -> serde_json::Value {
     })
 }
 
-pub fn horoscope_from_json(ticker: &str, date: NaiveDate, val: &serde_json::Value) -> Option<HoroscopeReading> {
+pub fn horoscope_from_json(
+    ticker: &str,
+    date: NaiveDate,
+    val: &serde_json::Value,
+) -> Option<HoroscopeReading> {
     let overall_outlook = val["overall_outlook"].as_str()?.to_string();
     let dominant_theme = val["dominant_theme"].as_str()?.to_string();
     let moon_guidance = val["moon_guidance"].as_str()?.to_string();
@@ -959,15 +994,20 @@ pub fn horoscope_from_json(ticker: &str, date: NaiveDate, val: &serde_json::Valu
     let timing_window = val["timing_window"].as_str()?.to_string();
     let confidence = val["confidence"].as_f64().unwrap_or(50.0) as f32;
 
-    let key_transits = val["key_transits"].as_array()
-        .map(|arr| arr.iter().filter_map(|t| {
-            Some(TransitInterpretation {
-                transit_desc: t["transit_desc"].as_str()?.to_string(),
-                meaning: t["meaning"].as_str()?.to_string(),
-                financial_implication: t["financial_implication"].as_str()?.to_string(),
-                strength: t["strength"].as_str()?.to_string(),
-            })
-        }).collect())
+    let key_transits = val["key_transits"]
+        .as_array()
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|t| {
+                    Some(TransitInterpretation {
+                        transit_desc: t["transit_desc"].as_str()?.to_string(),
+                        meaning: t["meaning"].as_str()?.to_string(),
+                        financial_implication: t["financial_implication"].as_str()?.to_string(),
+                        strength: t["strength"].as_str()?.to_string(),
+                    })
+                })
+                .collect()
+        })
         .unwrap_or_default();
 
     Some(HoroscopeReading {
@@ -1003,12 +1043,27 @@ mod tests {
         let reading = generate_horoscope(&score);
 
         assert_eq!(reading.ticker, "MSFT");
-        assert!(!reading.overall_outlook.is_empty(), "overall_outlook should not be empty");
-        assert!(!reading.dominant_theme.is_empty(), "dominant_theme should not be empty");
-        assert!(!reading.moon_guidance.is_empty(), "moon_guidance should not be empty");
-        assert!(!reading.timing_window.is_empty(), "timing_window should not be empty");
-        assert!(reading.confidence >= 10.0 && reading.confidence <= 100.0,
-            "confidence {} out of range", reading.confidence);
+        assert!(
+            !reading.overall_outlook.is_empty(),
+            "overall_outlook should not be empty"
+        );
+        assert!(
+            !reading.dominant_theme.is_empty(),
+            "dominant_theme should not be empty"
+        );
+        assert!(
+            !reading.moon_guidance.is_empty(),
+            "moon_guidance should not be empty"
+        );
+        assert!(
+            !reading.timing_window.is_empty(),
+            "timing_window should not be empty"
+        );
+        assert!(
+            reading.confidence >= 10.0 && reading.confidence <= 100.0,
+            "confidence {} out of range",
+            reading.confidence
+        );
     }
 
     #[test]
@@ -1019,7 +1074,10 @@ mod tests {
 
         // Should have key transits if aspects exist
         if !score.active_aspects.is_empty() {
-            assert!(!reading.key_transits.is_empty(), "should have key transits when aspects exist");
+            assert!(
+                !reading.key_transits.is_empty(),
+                "should have key transits when aspects exist"
+            );
             for t in &reading.key_transits {
                 assert!(!t.transit_desc.is_empty());
                 assert!(!t.meaning.is_empty());
@@ -1049,20 +1107,30 @@ mod tests {
     #[test]
     fn test_moon_phase_interpretation() {
         let full = interpret_moon_phase("Full Moon", 180.0);
-        assert!(full.contains("Full Moon"), "should reference the phase name");
-        assert!(full.contains("volatility") || full.contains("Reversals"),
-            "Full Moon should mention volatility");
+        assert!(
+            full.contains("Full Moon"),
+            "should reference the phase name"
+        );
+        assert!(
+            full.contains("volatility") || full.contains("Reversals"),
+            "Full Moon should mention volatility"
+        );
 
         let new = interpret_moon_phase("New Moon", 5.0);
-        assert!(new.contains("initiation") || new.contains("New"),
-            "New Moon should mention initiation");
+        assert!(
+            new.contains("initiation") || new.contains("New"),
+            "New Moon should mention initiation"
+        );
     }
 
     #[test]
     fn test_mercury_rx_interpretation() {
         let warning = interpret_mercury_rx(180.0);
         assert!(warning.contains("retrograde"), "should mention retrograde");
-        assert!(warning.contains("Full Moon"), "should note Full Moon combination");
+        assert!(
+            warning.contains("Full Moon"),
+            "should note Full Moon combination"
+        );
     }
 
     #[test]

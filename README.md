@@ -22,6 +22,8 @@ A financial intelligence platform at the intersection of astrology and Wall Stre
 
 **The hook:** *Whether or not Morgan said it, what is documented: Morgan kept the most famous astrologer in America — Evangeline Adams — on retainer for investment advice (Adams' 1926 autobiography). W.D. Gann founded W.D. Gann & Company in 1908; his* Truth of the Stock Tape *(1924) was praised by* The Wall Street Journal*. Arch Crawford predicted the 1987 crash to the day; he was ranked #1 market timer in 2008 and 2009 by* Hulbert Financial Digest*. **This intersection isn't fringe. It's hidden. I'm Aisling. I believe in astrology. So I built the tool these guys had to invent themselves.***
 
+**AI Engineering Note:** Recent architecture refinements, UI/UX polishing, robust CI/CD pipelines, Docker containerization, and data pipeline fixes were successfully integrated and managed by **Google Antigravity**, acting as the autonomous senior AI engineer for this project.
+
 ![Astrology Tab — AAPL Year of Venus](docs/screenshots/hero-astrology.png)
 
 ---
@@ -182,6 +184,16 @@ cargo run --bin dashboard
 Database migrations run automatically. Set `DATABASE_URL` in `.env`. API keys (Alpha Vantage, Tiingo, Finnhub, FMP, FRED) are optional — the app degrades gracefully if absent.
 
 For OpenBB Workspace integration: `cargo run --bin sidecar` and register `http://localhost:8765/widgets.json`.
+
+### Option C — Docker Deployment (Headless Scraper & Sidecar)
+
+For those looking to run the PostgreSQL database, background Scraper, and Sidecar REST API in a containerized environment (deferred Docker task completed by Google Antigravity), use Docker Compose:
+
+```bash
+docker-compose up -d
+```
+
+This spins up the database on port `5432` and the API sidecar on port `8765`.
 
 ---
 

@@ -37,25 +37,25 @@ impl AgentPersona {
     pub fn name(self) -> &'static str {
         match self {
             Self::Buffett => "Warren Buffett",
-            Self::Graham  => "Benjamin Graham",
-            Self::Lynch   => "Peter Lynch",
-            Self::Munger  => "Charlie Munger",
+            Self::Graham => "Benjamin Graham",
+            Self::Lynch => "Peter Lynch",
+            Self::Munger => "Charlie Munger",
         }
     }
     pub fn short_name(self) -> &'static str {
         match self {
             Self::Buffett => "Buffett",
-            Self::Graham  => "Graham",
-            Self::Lynch   => "Lynch",
-            Self::Munger  => "Munger",
+            Self::Graham => "Graham",
+            Self::Lynch => "Lynch",
+            Self::Munger => "Munger",
         }
     }
     pub fn philosophy(self) -> &'static str {
         match self {
             Self::Buffett => "Moat + Free Cash Flow + Margin of Safety",
-            Self::Graham  => "Deep Value + Net-Net + Quantitative Discipline",
-            Self::Lynch   => "Growth at Reasonable Price + Know What You Own",
-            Self::Munger  => "Quality Businesses + Mental Models + Patience",
+            Self::Graham => "Deep Value + Net-Net + Quantitative Discipline",
+            Self::Lynch => "Growth at Reasonable Price + Know What You Own",
+            Self::Munger => "Quality Businesses + Mental Models + Patience",
         }
     }
 }
@@ -86,11 +86,11 @@ pub struct AgentContext {
 #[derive(Debug, Clone)]
 pub struct AgentAnalysis {
     pub persona: AgentPersona,
-    pub headline: String,       // One-line summary
-    pub analysis: String,       // 3-5 sentence analysis
+    pub headline: String, // One-line summary
+    pub analysis: String, // 3-5 sentence analysis
     pub verdict: AgentVerdict,
     pub key_metrics: Vec<(String, String, String)>, // (metric, value, assessment)
-    pub astro_take: String,     // How this agent views the astrological signal
+    pub astro_take: String,                         // How this agent views the astrological signal
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,10 +106,10 @@ pub enum AgentVerdict {
 impl AgentVerdict {
     pub fn label(self) -> &'static str {
         match self {
-            Self::StrongBuy  => "Strong Buy",
-            Self::Buy        => "Buy",
-            Self::Hold       => "Hold",
-            Self::Sell       => "Sell",
+            Self::StrongBuy => "Strong Buy",
+            Self::Buy => "Buy",
+            Self::Hold => "Hold",
+            Self::Sell => "Sell",
             Self::StrongSell => "Strong Sell",
             Self::InsufficientData => "Insufficient Data",
         }
@@ -135,7 +135,8 @@ fn eval_metric(
     fallback: (&str, i32),
 ) {
     let Some(val) = value else { return };
-    let (assessment, pts) = tiers.iter()
+    let (assessment, pts) = tiers
+        .iter()
         .find_map(|&(thr, above, text, pts)| {
             let hit = if above { val > thr } else { val < thr };
             hit.then_some((text, pts))
@@ -149,7 +150,9 @@ fn eval_metric(
 /// first entry where `score >= min` wins. Falls back to StrongSell.
 fn score_to_verdict(score: i32, thresholds: &[(i32, AgentVerdict)]) -> AgentVerdict {
     for &(min, verdict) in thresholds {
-        if score >= min { return verdict; }
+        if score >= min {
+            return verdict;
+        }
     }
     AgentVerdict::StrongSell
 }
@@ -172,7 +175,11 @@ fn assemble_analysis(
     } else if let Some((fb, fb_v, fb_m)) = no_fundamentals_fallback(ctx, persona) {
         (fb, fb_v, fb_m)
     } else {
-        (no_data_msg.to_string(), AgentVerdict::InsufficientData, metrics)
+        (
+            no_data_msg.to_string(),
+            AgentVerdict::InsufficientData,
+            metrics,
+        )
     };
     AgentAnalysis {
         persona,
@@ -191,9 +198,9 @@ fn assemble_analysis(
 pub fn analyze(persona: AgentPersona, ctx: &AgentContext) -> AgentAnalysis {
     match persona {
         AgentPersona::Buffett => analyze_buffett(ctx),
-        AgentPersona::Graham  => analyze_graham(ctx),
-        AgentPersona::Lynch   => analyze_lynch(ctx),
-        AgentPersona::Munger  => analyze_munger(ctx),
+        AgentPersona::Graham => analyze_graham(ctx),
+        AgentPersona::Lynch => analyze_lynch(ctx),
+        AgentPersona::Munger => analyze_munger(ctx),
     }
 }
 
@@ -206,41 +213,127 @@ fn analyze_buffett(ctx: &AgentContext) -> AgentAnalysis {
     let mut metrics = Vec::new();
     let mut score = 0i32;
 
-    eval_metric(&mut metrics, &mut score, "ROE",
-        f.and_then(|f| f.roe).map(|v| v * 100.0), |v| format!("{v:.1}%"),
-        &[(20.0, true, "Excellent. Durable competitive advantage likely.", 2),
-          (15.0, true, "Good. Meets my minimum threshold.", 1),
-          (10.0, true, "Mediocre. Not the kind of business I prefer.", 0)],
-        ("Poor. This business doesn't earn its cost of capital.", -2));
+    eval_metric(
+        &mut metrics,
+        &mut score,
+        "ROE",
+        f.and_then(|f| f.roe).map(|v| v * 100.0),
+        |v| format!("{v:.1}%"),
+        &[
+            (
+                20.0,
+                true,
+                "Excellent. Durable competitive advantage likely.",
+                2,
+            ),
+            (15.0, true, "Good. Meets my minimum threshold.", 1),
+            (
+                10.0,
+                true,
+                "Mediocre. Not the kind of business I prefer.",
+                0,
+            ),
+        ],
+        ("Poor. This business doesn't earn its cost of capital.", -2),
+    );
 
-    eval_metric(&mut metrics, &mut score, "Debt/Equity",
-        f.and_then(|f| f.debt_equity), |v| format!("{v:.2}"),
-        &[(0.5, false, "Conservative balance sheet. I like that.", 2),
-          (1.0, false, "Reasonable leverage.", 1),
-          (2.0, false, "Getting leveraged. Proceed with caution.", -1)],
-        ("Too much debt. Debt destroys value in downturns.", -2));
+    eval_metric(
+        &mut metrics,
+        &mut score,
+        "Debt/Equity",
+        f.and_then(|f| f.debt_equity),
+        |v| format!("{v:.2}"),
+        &[
+            (0.5, false, "Conservative balance sheet. I like that.", 2),
+            (1.0, false, "Reasonable leverage.", 1),
+            (2.0, false, "Getting leveraged. Proceed with caution.", -1),
+        ],
+        ("Too much debt. Debt destroys value in downturns.", -2),
+    );
 
-    eval_metric(&mut metrics, &mut score, "Free Cash Flow",
-        f.and_then(|f| f.fcf).map(|v| v as f64), |v| format_large_number(v as i64),
-        &[(10_000_000_000.0, true, "Massive cash generation. This is a cash machine.", 2),
-          (1_000_000_000.0, true, "Strong cash flow. The business is real.", 1),
-          (0.0, true, "Positive FCF, but not yet compelling.", 0)],
-        ("Negative FCF. This business is burning cash, not generating it.", -2));
+    eval_metric(
+        &mut metrics,
+        &mut score,
+        "Free Cash Flow",
+        f.and_then(|f| f.fcf).map(|v| v as f64),
+        |v| format_large_number(v as i64),
+        &[
+            (
+                10_000_000_000.0,
+                true,
+                "Massive cash generation. This is a cash machine.",
+                2,
+            ),
+            (
+                1_000_000_000.0,
+                true,
+                "Strong cash flow. The business is real.",
+                1,
+            ),
+            (0.0, true, "Positive FCF, but not yet compelling.", 0),
+        ],
+        (
+            "Negative FCF. This business is burning cash, not generating it.",
+            -2,
+        ),
+    );
 
-    eval_metric(&mut metrics, &mut score, "P/E Ratio",
-        f.and_then(|f| f.pe_ratio), |v| format!("{v:.1}"),
-        &[(0.0, false, "Negative earnings. Not investable by my standards.", -2),
-          (15.0, false, "Bargain territory. If the business is good, this is attractive.", 2),
-          (25.0, false, "Fair price for a quality business.", 1),
-          (40.0, false, "Mr. Market is optimistic. Make sure the moat justifies this.", 0)],
-        ("Expensive. Even great businesses can be bad investments at the wrong price.", -1));
+    eval_metric(
+        &mut metrics,
+        &mut score,
+        "P/E Ratio",
+        f.and_then(|f| f.pe_ratio),
+        |v| format!("{v:.1}"),
+        &[
+            (
+                0.0,
+                false,
+                "Negative earnings. Not investable by my standards.",
+                -2,
+            ),
+            (
+                15.0,
+                false,
+                "Bargain territory. If the business is good, this is attractive.",
+                2,
+            ),
+            (25.0, false, "Fair price for a quality business.", 1),
+            (
+                40.0,
+                false,
+                "Mr. Market is optimistic. Make sure the moat justifies this.",
+                0,
+            ),
+        ],
+        (
+            "Expensive. Even great businesses can be bad investments at the wrong price.",
+            -1,
+        ),
+    );
 
-    eval_metric(&mut metrics, &mut score, "Net Margin",
-        f.and_then(|f| f.net_margin).map(|v| v * 100.0), |v| format!("{v:.1}%"),
-        &[(20.0, true, "Exceptional margin. Pricing power and moat evident.", 2),
-          (10.0, true, "Healthy margin. The business has some competitive protection.", 1),
-          (5.0, true, "Thin. Commodity-like business.", 0)],
-        ("Razor-thin or negative. No pricing power.", -1));
+    eval_metric(
+        &mut metrics,
+        &mut score,
+        "Net Margin",
+        f.and_then(|f| f.net_margin).map(|v| v * 100.0),
+        |v| format!("{v:.1}%"),
+        &[
+            (
+                20.0,
+                true,
+                "Exceptional margin. Pricing power and moat evident.",
+                2,
+            ),
+            (
+                10.0,
+                true,
+                "Healthy margin. The business has some competitive protection.",
+                1,
+            ),
+            (5.0, true, "Thin. Commodity-like business.", 0),
+        ],
+        ("Razor-thin or negative. No pricing power.", -1),
+    );
 
     // v11.6.B — persona astro_take rewrite. Buffett speaks ONLY about
     // his own framework (moat, owner earnings, price vs intrinsic value).
@@ -254,47 +347,141 @@ fn analyze_buffett(ctx: &AgentContext) -> AgentAnalysis {
         _ => "It's only when the tide goes out that you discover who's been swimming naked. I'd rather not find out the hard way.".to_string(),
     };
 
-    let verdict = score_to_verdict(score, &[(5, AgentVerdict::StrongBuy), (3, AgentVerdict::Buy),
-        (0, AgentVerdict::Hold), (-2, AgentVerdict::Sell)]);
+    let verdict = score_to_verdict(
+        score,
+        &[
+            (5, AgentVerdict::StrongBuy),
+            (3, AgentVerdict::Buy),
+            (0, AgentVerdict::Hold),
+            (-2, AgentVerdict::Sell),
+        ],
+    );
     let v = headline_variant(ctx, score, 6);
-    let roe_pct = ctx.fundamentals.as_ref().and_then(|f| f.roe).map(|v| v * 100.0);
+    let roe_pct = ctx
+        .fundamentals
+        .as_ref()
+        .and_then(|f| f.roe)
+        .map(|v| v * 100.0);
     let pe = ctx.fundamentals.as_ref().and_then(|f| f.pe_ratio);
     let headline = match verdict {
         AgentVerdict::StrongBuy => match v {
-            0 => format!("{} looks like a wonderful business at a fair price.", ctx.ticker),
-            1 => format!("{} is the kind of franchise I'd hold for a decade.", ctx.ticker),
-            2 => match roe_pct { Some(r) if r > 20.0 => format!("{} earns {:.0}% on equity. Wonderful business.", ctx.ticker, r), _ => format!("{} prints cash. I'd back up the truck.", ctx.ticker) },
-            3 => format!("Mr. Market is offering me {} cheaper than its intrinsic value.", ctx.ticker),
-            4 => format!("{} has the moat, the margins, and the management. All three.", ctx.ticker),
-            _ => format!("{} reminds me of See's Candies — quality with pricing power.", ctx.ticker),
+            0 => format!(
+                "{} looks like a wonderful business at a fair price.",
+                ctx.ticker
+            ),
+            1 => format!(
+                "{} is the kind of franchise I'd hold for a decade.",
+                ctx.ticker
+            ),
+            2 => match roe_pct {
+                Some(r) if r > 20.0 => format!(
+                    "{} earns {:.0}% on equity. Wonderful business.",
+                    ctx.ticker, r
+                ),
+                _ => format!("{} prints cash. I'd back up the truck.", ctx.ticker),
+            },
+            3 => format!(
+                "Mr. Market is offering me {} cheaper than its intrinsic value.",
+                ctx.ticker
+            ),
+            4 => format!(
+                "{} has the moat, the margins, and the management. All three.",
+                ctx.ticker
+            ),
+            _ => format!(
+                "{} reminds me of See's Candies — quality with pricing power.",
+                ctx.ticker
+            ),
         },
         AgentVerdict::Buy => match v {
-            0 => format!("{} has solid economics. I'd consider adding to my position.", ctx.ticker),
-            1 => format!("The fundamentals of {} tell a good story. Worth owning.", ctx.ticker),
-            2 => format!("{} earns its keep. This is the kind of business I understand.", ctx.ticker),
-            3 => match pe { Some(p) if p < 18.0 => format!("{} at {p:.0}x earnings is reasonable for the quality.", ctx.ticker), _ => format!("{} is a buy if you have a long enough holding period.", ctx.ticker) },
-            4 => format!("I'd own {} in size — but only at this price or lower.", ctx.ticker),
-            _ => format!("{} passes the 'would I buy the whole company' test.", ctx.ticker),
+            0 => format!(
+                "{} has solid economics. I'd consider adding to my position.",
+                ctx.ticker
+            ),
+            1 => format!(
+                "The fundamentals of {} tell a good story. Worth owning.",
+                ctx.ticker
+            ),
+            2 => format!(
+                "{} earns its keep. This is the kind of business I understand.",
+                ctx.ticker
+            ),
+            3 => match pe {
+                Some(p) if p < 18.0 => format!(
+                    "{} at {p:.0}x earnings is reasonable for the quality.",
+                    ctx.ticker
+                ),
+                _ => format!(
+                    "{} is a buy if you have a long enough holding period.",
+                    ctx.ticker
+                ),
+            },
+            4 => format!(
+                "I'd own {} in size — but only at this price or lower.",
+                ctx.ticker
+            ),
+            _ => format!(
+                "{} passes the 'would I buy the whole company' test.",
+                ctx.ticker
+            ),
         },
         AgentVerdict::Hold => match v {
-            0 => format!("{} is decent but not compelling. I'd hold, not add.", ctx.ticker),
-            1 => format!("{} has some merit, but the price doesn't scream value to me.", ctx.ticker),
-            2 => format!("I see what {} does well, but the margin of safety isn't there yet.", ctx.ticker),
-            3 => format!("Holding {} makes sense. Buying more here doesn't.", ctx.ticker),
-            4 => format!("{} is acceptable. Not the kind of business I'd seek out.", ctx.ticker),
-            _ => format!("Mr. Market is pricing {} fairly today. I'd wait for a fat pitch.", ctx.ticker),
+            0 => format!(
+                "{} is decent but not compelling. I'd hold, not add.",
+                ctx.ticker
+            ),
+            1 => format!(
+                "{} has some merit, but the price doesn't scream value to me.",
+                ctx.ticker
+            ),
+            2 => format!(
+                "I see what {} does well, but the margin of safety isn't there yet.",
+                ctx.ticker
+            ),
+            3 => format!(
+                "Holding {} makes sense. Buying more here doesn't.",
+                ctx.ticker
+            ),
+            4 => format!(
+                "{} is acceptable. Not the kind of business I'd seek out.",
+                ctx.ticker
+            ),
+            _ => format!(
+                "Mr. Market is pricing {} fairly today. I'd wait for a fat pitch.",
+                ctx.ticker
+            ),
         },
-        AgentVerdict::Sell => format!("{} doesn't meet my quality threshold. Capital is better deployed elsewhere.", ctx.ticker),
-        AgentVerdict::StrongSell => format!("{} has fundamental problems. This is outside my circle of competence.", ctx.ticker),
-        AgentVerdict::InsufficientData => format!("I need more data on {} before forming an opinion.", ctx.ticker),
+        AgentVerdict::Sell => format!(
+            "{} doesn't meet my quality threshold. Capital is better deployed elsewhere.",
+            ctx.ticker
+        ),
+        AgentVerdict::StrongSell => format!(
+            "{} has fundamental problems. This is outside my circle of competence.",
+            ctx.ticker
+        ),
+        AgentVerdict::InsufficientData => format!(
+            "I need more data on {} before forming an opinion.",
+            ctx.ticker
+        ),
     };
 
-    assemble_analysis(ctx, AgentPersona::Buffett, metrics, score, astro_take, headline, verdict,
-        build_buffett_narrative, "I can't analyze what I can't see. Fetch the fundamentals first.")
+    assemble_analysis(
+        ctx,
+        AgentPersona::Buffett,
+        metrics,
+        score,
+        astro_take,
+        headline,
+        verdict,
+        build_buffett_narrative,
+        "I can't analyze what I can't see. Fetch the fundamentals first.",
+    )
 }
 
 fn build_buffett_narrative(ctx: &AgentContext, score: i32) -> String {
-    let Some(f) = ctx.fundamentals.as_ref() else { return String::new() };
+    let Some(f) = ctx.fundamentals.as_ref() else {
+        return String::new();
+    };
     let mut parts = Vec::new();
     // Sector context
     if let Some(ref sector) = ctx.sector {
@@ -308,16 +495,32 @@ fn build_buffett_narrative(ctx: &AgentContext, score: i32) -> String {
     }
     if let Some(roe) = f.roe {
         let pct = roe * 100.0;
-        if pct > 20.0 { parts.push(format!("ROE of {pct:.0}% suggests a durable competitive advantage.")); }
-        else if pct < 10.0 { parts.push(format!("ROE of {pct:.0}% is below my threshold. The business isn't earning its cost of capital.")); }
+        if pct > 20.0 {
+            parts.push(format!(
+                "ROE of {pct:.0}% suggests a durable competitive advantage."
+            ));
+        } else if pct < 10.0 {
+            parts.push(format!("ROE of {pct:.0}% is below my threshold. The business isn't earning its cost of capital."));
+        }
     }
     if let Some(de) = f.debt_equity {
-        if de > 2.0 { parts.push(format!("Debt-to-equity of {de:.1} concerns me. Leverage amplifies both gains and losses.")); }
-        else if de < 0.3 { parts.push("The balance sheet is a fortress. Very little debt.".to_string()); }
+        if de > 2.0 {
+            parts.push(format!(
+                "Debt-to-equity of {de:.1} concerns me. Leverage amplifies both gains and losses."
+            ));
+        } else if de < 0.3 {
+            parts.push("The balance sheet is a fortress. Very little debt.".to_string());
+        }
     }
     if let Some(fcf) = f.fcf {
-        if fcf > 10_000_000_000 { parts.push(format!("Free cash flow of {} means the owner is getting real money back.", format_large_number(fcf))); }
-        else if fcf < 0 { parts.push("Negative free cash flow is a red flag. The business consumes more cash than it generates.".to_string()); }
+        if fcf > 10_000_000_000 {
+            parts.push(format!(
+                "Free cash flow of {} means the owner is getting real money back.",
+                format_large_number(fcf)
+            ));
+        } else if fcf < 0 {
+            parts.push("Negative free cash flow is a red flag. The business consumes more cash than it generates.".to_string());
+        }
     }
     // News context
     if let Some(ref tone_label) = ctx.rss_tone_label {
@@ -327,9 +530,16 @@ fn build_buffett_narrative(ctx: &AgentContext, score: i32) -> String {
             _ => {}
         }
     }
-    if score >= 5 { parts.push("Overall, this has the hallmarks of a wonderful business. I'd be comfortable owning it for decades.".to_string()); }
-    else if score <= -3 { parts.push("I'd pass on this one. There are better places to put capital.".to_string()); }
-    if parts.is_empty() { "The metrics paint a mixed picture. Not compelling enough to act.".to_string() } else { parts.join(" ") }
+    if score >= 5 {
+        parts.push("Overall, this has the hallmarks of a wonderful business. I'd be comfortable owning it for decades.".to_string());
+    } else if score <= -3 {
+        parts.push("I'd pass on this one. There are better places to put capital.".to_string());
+    }
+    if parts.is_empty() {
+        "The metrics paint a mixed picture. Not compelling enough to act.".to_string()
+    } else {
+        parts.join(" ")
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -341,20 +551,70 @@ fn analyze_graham(ctx: &AgentContext) -> AgentAnalysis {
     let mut metrics = Vec::new();
     let mut score = 0i32;
 
-    eval_metric(&mut metrics, &mut score, "P/E Ratio",
-        f.and_then(|f| f.pe_ratio), |v| format!("{v:.1}"),
-        &[(0.0, false, "Negative earnings. Not suitable for value investing.", -3),
-          (10.0, false, "Deep value. This is the kind of statistical cheapness I look for.", 3),
-          (15.0, false, "Within my acceptable range. P/E under 15 is the minimum standard.", 2),
-          (20.0, false, "Slightly above my threshold. Acceptable only with exceptional balance sheet.", 0)],
-        ("Too expensive by my standards. Speculation, not investment.", -2));
+    eval_metric(
+        &mut metrics,
+        &mut score,
+        "P/E Ratio",
+        f.and_then(|f| f.pe_ratio),
+        |v| format!("{v:.1}"),
+        &[
+            (
+                0.0,
+                false,
+                "Negative earnings. Not suitable for value investing.",
+                -3,
+            ),
+            (
+                10.0,
+                false,
+                "Deep value. This is the kind of statistical cheapness I look for.",
+                3,
+            ),
+            (
+                15.0,
+                false,
+                "Within my acceptable range. P/E under 15 is the minimum standard.",
+                2,
+            ),
+            (
+                20.0,
+                false,
+                "Slightly above my threshold. Acceptable only with exceptional balance sheet.",
+                0,
+            ),
+        ],
+        (
+            "Too expensive by my standards. Speculation, not investment.",
+            -2,
+        ),
+    );
 
-    eval_metric(&mut metrics, &mut score, "P/B Ratio",
-        f.and_then(|f| f.pb_ratio), |v| format!("{v:.2}"),
-        &[(1.0, false, "Trading below book value. This is where fortunes are made.", 3),
-          (1.5, false, "Within my threshold of 1.5x book.", 2),
-          (3.0, false, "Above my ideal range. The margin of safety is thinner.", 0)],
-        ("Far above book value. The market is pricing in perfection.", -2));
+    eval_metric(
+        &mut metrics,
+        &mut score,
+        "P/B Ratio",
+        f.and_then(|f| f.pb_ratio),
+        |v| format!("{v:.2}"),
+        &[
+            (
+                1.0,
+                false,
+                "Trading below book value. This is where fortunes are made.",
+                3,
+            ),
+            (1.5, false, "Within my threshold of 1.5x book.", 2),
+            (
+                3.0,
+                false,
+                "Above my ideal range. The margin of safety is thinner.",
+                0,
+            ),
+        ],
+        (
+            "Far above book value. The market is pricing in perfection.",
+            -2,
+        ),
+    );
 
     // Graham Number: compound metric (P/E × P/B < 22.5) — can't use eval_metric
     if let (Some(pe), Some(pb)) = (f.and_then(|f| f.pe_ratio), f.and_then(|f| f.pb_ratio)) {
@@ -363,26 +623,62 @@ fn analyze_graham(ctx: &AgentContext) -> AgentAnalysis {
             let (assessment, pts) = if product < 22.5 {
                 ("P/E x P/B under 22.5. Passes my combined test.", 2)
             } else {
-                ("P/E x P/B exceeds 22.5. Fails my combined valuation test.", -1)
+                (
+                    "P/E x P/B exceeds 22.5. Fails my combined valuation test.",
+                    -1,
+                )
             };
-            metrics.push(("P/E x P/B".to_string(), format!("{product:.1}"), assessment.to_string()));
+            metrics.push((
+                "P/E x P/B".to_string(),
+                format!("{product:.1}"),
+                assessment.to_string(),
+            ));
             score += pts;
         }
     }
 
-    eval_metric(&mut metrics, &mut score, "Current Ratio",
-        f.and_then(|f| f.current_ratio), |v| format!("{v:.2}"),
-        &[(2.0, true, "Strong liquidity. Can cover short-term obligations twice over.", 2),
-          (1.5, true, "Adequate liquidity.", 1),
-          (1.0, true, "Tight. Barely covering current liabilities.", -1)],
-        ("Below 1.0. This company may struggle to pay its bills.", -2));
+    eval_metric(
+        &mut metrics,
+        &mut score,
+        "Current Ratio",
+        f.and_then(|f| f.current_ratio),
+        |v| format!("{v:.2}"),
+        &[
+            (
+                2.0,
+                true,
+                "Strong liquidity. Can cover short-term obligations twice over.",
+                2,
+            ),
+            (1.5, true, "Adequate liquidity.", 1),
+            (1.0, true, "Tight. Barely covering current liabilities.", -1),
+        ],
+        ("Below 1.0. This company may struggle to pay its bills.", -2),
+    );
 
-    eval_metric(&mut metrics, &mut score, "Dividend Yield",
-        f.and_then(|f| f.dividend_yield).map(|v| v * 100.0), |v| format!("{v:.2}%"),
-        &[(3.0, true, "Strong dividend. Tangible return to shareholders.", 2),
-          (1.0, true, "Modest dividend. Shows commitment to returning capital.", 1),
-          (0.0, true, "Token dividend.", 0)],
-        ("No dividend. I prefer companies that share profits.", -1));
+    eval_metric(
+        &mut metrics,
+        &mut score,
+        "Dividend Yield",
+        f.and_then(|f| f.dividend_yield).map(|v| v * 100.0),
+        |v| format!("{v:.2}%"),
+        &[
+            (
+                3.0,
+                true,
+                "Strong dividend. Tangible return to shareholders.",
+                2,
+            ),
+            (
+                1.0,
+                true,
+                "Modest dividend. Shows commitment to returning capital.",
+                1,
+            ),
+            (0.0, true, "Token dividend.", 0),
+        ],
+        ("No dividend. I prefer companies that share profits.", -1),
+    );
 
     // v11.6.B — Graham closing thought, pure quantitative voice.
     let astro_take = match score {
@@ -393,8 +689,15 @@ fn analyze_graham(ctx: &AgentContext) -> AgentAnalysis {
         _ => "In the short run the market is a voting machine; in the long run, a weighing machine. The weight here is wanting.".to_string(),
     };
 
-    let verdict = score_to_verdict(score, &[(7, AgentVerdict::StrongBuy), (4, AgentVerdict::Buy),
-        (0, AgentVerdict::Hold), (-3, AgentVerdict::Sell)]);
+    let verdict = score_to_verdict(
+        score,
+        &[
+            (7, AgentVerdict::StrongBuy),
+            (4, AgentVerdict::Buy),
+            (0, AgentVerdict::Hold),
+            (-3, AgentVerdict::Sell),
+        ],
+    );
     let v = headline_variant(ctx, score, 6);
     let pb = ctx.fundamentals.as_ref().and_then(|f| f.pb_ratio);
     let pe = ctx.fundamentals.as_ref().and_then(|f| f.pe_ratio);
@@ -427,12 +730,23 @@ fn analyze_graham(ctx: &AgentContext) -> AgentAnalysis {
         AgentVerdict::InsufficientData => format!("I need financial statements for {} before I can run my screens.", ctx.ticker),
     };
 
-    assemble_analysis(ctx, AgentPersona::Graham, metrics, score, astro_take, headline, verdict,
-        build_graham_narrative, "Without financial data, I cannot perform my quantitative analysis.")
+    assemble_analysis(
+        ctx,
+        AgentPersona::Graham,
+        metrics,
+        score,
+        astro_take,
+        headline,
+        verdict,
+        build_graham_narrative,
+        "Without financial data, I cannot perform my quantitative analysis.",
+    )
 }
 
 fn build_graham_narrative(ctx: &AgentContext, score: i32) -> String {
-    let Some(f) = ctx.fundamentals.as_ref() else { return String::new() };
+    let Some(f) = ctx.fundamentals.as_ref() else {
+        return String::new();
+    };
     let mut parts = Vec::new();
     if let (Some(pe), Some(pb)) = (f.pe_ratio, f.pb_ratio) {
         if pe > 0.0 && pb > 0.0 && pe * pb < 22.5 {
@@ -442,7 +756,11 @@ fn build_graham_narrative(ctx: &AgentContext, score: i32) -> String {
         }
     }
     if let Some(cr) = f.current_ratio {
-        if cr < 1.5 { parts.push(format!("Current ratio of {cr:.2} is below my 2.0 minimum. Liquidity risk.")); }
+        if cr < 1.5 {
+            parts.push(format!(
+                "Current ratio of {cr:.2} is below my 2.0 minimum. Liquidity risk."
+            ));
+        }
     }
     // News context — Graham is skeptical
     if !ctx.recent_headlines.is_empty() {
@@ -451,9 +769,19 @@ fn build_graham_narrative(ctx: &AgentContext, score: i32) -> String {
             parts.push(format!("The headlines say '{}' — Mr. Market is excitable. I trust the balance sheet over the news ticker.", truncate_str(headline, 60)));
         }
     }
-    if score >= 7 { parts.push("This passes my full battery of quantitative tests. It has the statistical profile of a sound investment.".to_string()); }
-    else if score <= -3 { parts.push("The numbers don't lie. This fails on multiple quantitative criteria. Pass.".to_string()); }
-    if parts.is_empty() { "The quantitative picture is mixed. Not a clear buy or sell.".to_string() } else { parts.join(" ") }
+    if score >= 7 {
+        parts.push("This passes my full battery of quantitative tests. It has the statistical profile of a sound investment.".to_string());
+    } else if score <= -3 {
+        parts.push(
+            "The numbers don't lie. This fails on multiple quantitative criteria. Pass."
+                .to_string(),
+        );
+    }
+    if parts.is_empty() {
+        "The quantitative picture is mixed. Not a clear buy or sell.".to_string()
+    } else {
+        parts.join(" ")
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -473,33 +801,120 @@ fn analyze_lynch(ctx: &AgentContext) -> AgentAnalysis {
           (2.5, false, "Getting pricey relative to growth. The growth better be real.", 0)],
         ("Way too expensive for the growth you're getting.", -2));
 
-    eval_metric(&mut metrics, &mut score, "P/E Ratio",
-        f.and_then(|f| f.pe_ratio), |v| format!("{v:.1}"),
-        &[(0.0, false, "No earnings. Can't be a GARP investment without the 'E'.", -2),
-          (20.0, false, "Reasonable P/E. If this company is growing, it could be a bargain.", 2),
-          (35.0, false, "Moderate P/E. Fine if the growth rate is comparable.", 1),
-          (50.0, false, "High P/E. The growth story needs to be very compelling.", 0)],
-        ("Nosebleed territory. A lot of future growth is already priced in.", -1));
+    eval_metric(
+        &mut metrics,
+        &mut score,
+        "P/E Ratio",
+        f.and_then(|f| f.pe_ratio),
+        |v| format!("{v:.1}"),
+        &[
+            (
+                0.0,
+                false,
+                "No earnings. Can't be a GARP investment without the 'E'.",
+                -2,
+            ),
+            (
+                20.0,
+                false,
+                "Reasonable P/E. If this company is growing, it could be a bargain.",
+                2,
+            ),
+            (
+                35.0,
+                false,
+                "Moderate P/E. Fine if the growth rate is comparable.",
+                1,
+            ),
+            (
+                50.0,
+                false,
+                "High P/E. The growth story needs to be very compelling.",
+                0,
+            ),
+        ],
+        (
+            "Nosebleed territory. A lot of future growth is already priced in.",
+            -1,
+        ),
+    );
 
-    eval_metric(&mut metrics, &mut score, "Revenue",
-        f.and_then(|f| f.revenue).map(|v| v as f64), |v| format_large_number(v as i64),
-        &[(100_000_000_000.0, true, "Mega-cap revenue. Growth will be harder from here, but the moat is real.", 1),
-          (10_000_000_000.0, true, "Large business. Still room to grow if the story is right.", 1),
-          (1_000_000_000.0, true, "Mid-size. This is where the best growth stocks live.", 2)],
-        ("Small revenue base. Could be a multi-bagger if the product is right.", 1));
+    eval_metric(
+        &mut metrics,
+        &mut score,
+        "Revenue",
+        f.and_then(|f| f.revenue).map(|v| v as f64),
+        |v| format_large_number(v as i64),
+        &[
+            (
+                100_000_000_000.0,
+                true,
+                "Mega-cap revenue. Growth will be harder from here, but the moat is real.",
+                1,
+            ),
+            (
+                10_000_000_000.0,
+                true,
+                "Large business. Still room to grow if the story is right.",
+                1,
+            ),
+            (
+                1_000_000_000.0,
+                true,
+                "Mid-size. This is where the best growth stocks live.",
+                2,
+            ),
+        ],
+        (
+            "Small revenue base. Could be a multi-bagger if the product is right.",
+            1,
+        ),
+    );
 
-    eval_metric(&mut metrics, &mut score, "Net Margin",
-        f.and_then(|f| f.net_margin).map(|v| v * 100.0), |v| format!("{v:.1}%"),
-        &[(15.0, true, "Strong margins. The business is printing money.", 2),
-          (5.0, true, "Decent margins. Room to expand with scale.", 1),
-          (0.0, true, "Thin margins. Watch for margin compression.", 0)],
-        ("Losing money. This isn't GARP, it's hope.", -2));
+    eval_metric(
+        &mut metrics,
+        &mut score,
+        "Net Margin",
+        f.and_then(|f| f.net_margin).map(|v| v * 100.0),
+        |v| format!("{v:.1}%"),
+        &[
+            (
+                15.0,
+                true,
+                "Strong margins. The business is printing money.",
+                2,
+            ),
+            (5.0, true, "Decent margins. Room to expand with scale.", 1),
+            (0.0, true, "Thin margins. Watch for margin compression.", 0),
+        ],
+        ("Losing money. This isn't GARP, it's hope.", -2),
+    );
 
-    eval_metric(&mut metrics, &mut score, "Debt/Equity",
-        f.and_then(|f| f.debt_equity), |v| format!("{v:.2}"),
-        &[(0.5, false, "Clean balance sheet. Growth funded organically.", 1),
-          (1.5, false, "Moderate leverage. Normal for most industries.", 0)],
-        ("Heavy debt. If growth stalls, this leverage becomes a problem.", -1));
+    eval_metric(
+        &mut metrics,
+        &mut score,
+        "Debt/Equity",
+        f.and_then(|f| f.debt_equity),
+        |v| format!("{v:.2}"),
+        &[
+            (
+                0.5,
+                false,
+                "Clean balance sheet. Growth funded organically.",
+                1,
+            ),
+            (
+                1.5,
+                false,
+                "Moderate leverage. Normal for most industries.",
+                0,
+            ),
+        ],
+        (
+            "Heavy debt. If growth stalls, this leverage becomes a problem.",
+            -1,
+        ),
+    );
 
     // v11.6.B — Lynch closing thought, voice anchored on his actual rules.
     let astro_take = match score {
@@ -510,56 +925,154 @@ fn analyze_lynch(ctx: &AgentContext) -> AgentAnalysis {
         _ => "Selling your winners and holding your losers is like cutting the flowers and watering the weeds. This one's a weed.".to_string(),
     };
 
-    let verdict = score_to_verdict(score, &[(7, AgentVerdict::StrongBuy), (4, AgentVerdict::Buy),
-        (1, AgentVerdict::Hold), (-2, AgentVerdict::Sell)]);
+    let verdict = score_to_verdict(
+        score,
+        &[
+            (7, AgentVerdict::StrongBuy),
+            (4, AgentVerdict::Buy),
+            (1, AgentVerdict::Hold),
+            (-2, AgentVerdict::Sell),
+        ],
+    );
     let v = headline_variant(ctx, score, 6);
     let peg = ctx.fundamentals.as_ref().and_then(|f| f.peg_ratio);
     let sector_short = ctx.sector.as_deref().unwrap_or("");
     let headline = match verdict {
         AgentVerdict::StrongBuy => match v {
-            0 => format!("{} is growing fast and the market hasn't fully priced it in. Classic GARP.", ctx.ticker),
-            1 => match peg { Some(p) if p < 1.0 => format!("{} at PEG {p:.2}? The market is asleep on this one.", ctx.ticker), _ => format!("{} is a tenbagger candidate hiding in plain sight.", ctx.ticker) },
-            2 => format!("{} is the kind of {} story I'd buy and forget for five years.", ctx.ticker, if sector_short.is_empty() { "growth".into() } else { sector_short.to_lowercase() }),
-            3 => format!("Walk into a {} retailer — you'll see why this is a tenbagger.", ctx.ticker),
-            4 => format!("{} is fast-grower territory at value-investor prices. Rare combo.", ctx.ticker),
-            _ => format!("Buy {}, hold it, ignore the chatter. Growth wins.", ctx.ticker),
+            0 => format!(
+                "{} is growing fast and the market hasn't fully priced it in. Classic GARP.",
+                ctx.ticker
+            ),
+            1 => match peg {
+                Some(p) if p < 1.0 => format!(
+                    "{} at PEG {p:.2}? The market is asleep on this one.",
+                    ctx.ticker
+                ),
+                _ => format!(
+                    "{} is a tenbagger candidate hiding in plain sight.",
+                    ctx.ticker
+                ),
+            },
+            2 => format!(
+                "{} is the kind of {} story I'd buy and forget for five years.",
+                ctx.ticker,
+                if sector_short.is_empty() {
+                    "growth".into()
+                } else {
+                    sector_short.to_lowercase()
+                }
+            ),
+            3 => format!(
+                "Walk into a {} retailer — you'll see why this is a tenbagger.",
+                ctx.ticker
+            ),
+            4 => format!(
+                "{} is fast-grower territory at value-investor prices. Rare combo.",
+                ctx.ticker
+            ),
+            _ => format!(
+                "Buy {}, hold it, ignore the chatter. Growth wins.",
+                ctx.ticker
+            ),
         },
         AgentVerdict::Buy => match v {
-            0 => format!("{} has a good growth story at a reasonable price.", ctx.ticker),
-            1 => format!("I like what I see in {}. Growth is real and the price is fair.", ctx.ticker),
-            2 => format!("{} is the kind of stock I'd find walking through a mall.", ctx.ticker),
-            3 => format!("{} fits my GARP screen. The 'G' and the 'P' both check out.", ctx.ticker),
-            4 => format!("If {} can keep this growth rate, today's price is a steal.", ctx.ticker),
-            _ => format!("{} — I'd own this in a growth allocation, not a value one.", ctx.ticker),
+            0 => format!(
+                "{} has a good growth story at a reasonable price.",
+                ctx.ticker
+            ),
+            1 => format!(
+                "I like what I see in {}. Growth is real and the price is fair.",
+                ctx.ticker
+            ),
+            2 => format!(
+                "{} is the kind of stock I'd find walking through a mall.",
+                ctx.ticker
+            ),
+            3 => format!(
+                "{} fits my GARP screen. The 'G' and the 'P' both check out.",
+                ctx.ticker
+            ),
+            4 => format!(
+                "If {} can keep this growth rate, today's price is a steal.",
+                ctx.ticker
+            ),
+            _ => format!(
+                "{} — I'd own this in a growth allocation, not a value one.",
+                ctx.ticker
+            ),
         },
         AgentVerdict::Hold => match v {
-            0 => format!("{} is interesting but the price-to-growth ratio isn't compelling yet.", ctx.ticker),
-            1 => format!("I'd want to walk into a {} store before committing.", ctx.ticker),
-            2 => format!("{} has potential, but the growth rate must accelerate first.", ctx.ticker),
-            3 => format!("{} is a stalwart for now. Watch for a fast-grower phase.", ctx.ticker),
-            4 => format!("I'd hold {} and wait for the next earnings catalyst.", ctx.ticker),
-            _ => format!("{} — neither cheap enough nor growing fast enough. Hold.", ctx.ticker),
+            0 => format!(
+                "{} is interesting but the price-to-growth ratio isn't compelling yet.",
+                ctx.ticker
+            ),
+            1 => format!(
+                "I'd want to walk into a {} store before committing.",
+                ctx.ticker
+            ),
+            2 => format!(
+                "{} has potential, but the growth rate must accelerate first.",
+                ctx.ticker
+            ),
+            3 => format!(
+                "{} is a stalwart for now. Watch for a fast-grower phase.",
+                ctx.ticker
+            ),
+            4 => format!(
+                "I'd hold {} and wait for the next earnings catalyst.",
+                ctx.ticker
+            ),
+            _ => format!(
+                "{} — neither cheap enough nor growing fast enough. Hold.",
+                ctx.ticker
+            ),
         },
-        AgentVerdict::Sell => format!("{} is either too expensive for its growth or the growth isn't there.", ctx.ticker),
-        AgentVerdict::StrongSell => format!("{} fails my growth-at-reasonable-price test on multiple fronts.", ctx.ticker),
-        AgentVerdict::InsufficientData => format!("I need to see the numbers for {} before I can form an opinion.", ctx.ticker),
+        AgentVerdict::Sell => format!(
+            "{} is either too expensive for its growth or the growth isn't there.",
+            ctx.ticker
+        ),
+        AgentVerdict::StrongSell => format!(
+            "{} fails my growth-at-reasonable-price test on multiple fronts.",
+            ctx.ticker
+        ),
+        AgentVerdict::InsufficientData => format!(
+            "I need to see the numbers for {} before I can form an opinion.",
+            ctx.ticker
+        ),
     };
 
-    assemble_analysis(ctx, AgentPersona::Lynch, metrics, score, astro_take, headline, verdict,
-        build_lynch_narrative, "I can't tell you if it's a good stock without seeing the business.")
+    assemble_analysis(
+        ctx,
+        AgentPersona::Lynch,
+        metrics,
+        score,
+        astro_take,
+        headline,
+        verdict,
+        build_lynch_narrative,
+        "I can't tell you if it's a good stock without seeing the business.",
+    )
 }
 
 fn build_lynch_narrative(ctx: &AgentContext, score: i32) -> String {
-    let Some(f) = ctx.fundamentals.as_ref() else { return String::new() };
+    let Some(f) = ctx.fundamentals.as_ref() else {
+        return String::new();
+    };
     let mut parts = Vec::new();
     // Sector categorization — Lynch loved classifying stocks
     if let Some(ref industry) = ctx.industry {
         let category = classify_lynch_category(f);
-        parts.push(format!("I'd classify {} in {industry} as a {category}.", ctx.ticker));
+        parts.push(format!(
+            "I'd classify {} in {industry} as a {category}.",
+            ctx.ticker
+        ));
     }
     if let Some(peg) = f.peg_ratio {
-        if peg > 0.0 && peg < 1.0 { parts.push(format!("PEG of {peg:.2} is the standout here. The market is pricing in less growth than the company is delivering.")); }
-        else if peg > 2.0 { parts.push(format!("PEG of {peg:.2} means you're paying a premium for growth. Make sure you understand what's driving it.")); }
+        if peg > 0.0 && peg < 1.0 {
+            parts.push(format!("PEG of {peg:.2} is the standout here. The market is pricing in less growth than the company is delivering."));
+        } else if peg > 2.0 {
+            parts.push(format!("PEG of {peg:.2} means you're paying a premium for growth. Make sure you understand what's driving it."));
+        }
     }
     // News awareness
     if let Some(ref tone_label) = ctx.rss_tone_label {
@@ -569,9 +1082,17 @@ fn build_lynch_narrative(ctx: &AgentContext, score: i32) -> String {
             parts.push("Negative press can create buying opportunities if the business is sound. I'd investigate what's behind the headlines.".to_string());
         }
     }
-    if score >= 5 { parts.push("This has the profile of a growth stock at a reasonable price. The kind I'd want to own.".to_string()); }
-    else if score <= -2 { parts.push("I'd pass here. There are better growth stories at better prices.".to_string()); }
-    if parts.is_empty() { "The growth-value picture is mixed. I'd want to dig deeper into the actual business.".to_string() } else { parts.join(" ") }
+    if score >= 5 {
+        parts.push("This has the profile of a growth stock at a reasonable price. The kind I'd want to own.".to_string());
+    } else if score <= -2 {
+        parts.push("I'd pass here. There are better growth stories at better prices.".to_string());
+    }
+    if parts.is_empty() {
+        "The growth-value picture is mixed. I'd want to dig deeper into the actual business."
+            .to_string()
+    } else {
+        parts.join(" ")
+    }
 }
 
 /// Lynch's stock categories based on fundamental profile.
@@ -579,11 +1100,17 @@ fn classify_lynch_category(f: &FundamentalMetric) -> &'static str {
     let growth_hint = f.peg_ratio.unwrap_or(2.0);
     let pe = f.pe_ratio.unwrap_or(20.0);
     let div = f.dividend_yield.unwrap_or(0.0);
-    if growth_hint < 1.0 && pe < 25.0 { "fast grower" }
-    else if pe < 15.0 && div > 0.02 { "stalwart" }
-    else if pe > 40.0 { "speculative grower" }
-    else if div > 0.04 { "slow grower" }
-    else { "stalwart" }
+    if growth_hint < 1.0 && pe < 25.0 {
+        "fast grower"
+    } else if pe < 15.0 && div > 0.02 {
+        "stalwart"
+    } else if pe > 40.0 {
+        "speculative grower"
+    } else if div > 0.04 {
+        "slow grower"
+    } else {
+        "stalwart"
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -595,39 +1122,128 @@ fn analyze_munger(ctx: &AgentContext) -> AgentAnalysis {
     let mut metrics = Vec::new();
     let mut score = 0i32;
 
-    eval_metric(&mut metrics, &mut score, "ROE",
-        f.and_then(|f| f.roe).map(|v| v * 100.0), |v| format!("{v:.1}%"),
-        &[(25.0, true, "Outstanding. This business has a wide moat.", 3),
-          (15.0, true, "Good returns on equity. Competitive position is solid.", 2),
-          (8.0, true, "Average. Not the kind of quality I gravitate toward.", 0)],
-        ("Poor capital allocation. Management should return the capital to shareholders.", -2));
+    eval_metric(
+        &mut metrics,
+        &mut score,
+        "ROE",
+        f.and_then(|f| f.roe).map(|v| v * 100.0),
+        |v| format!("{v:.1}%"),
+        &[
+            (25.0, true, "Outstanding. This business has a wide moat.", 3),
+            (
+                15.0,
+                true,
+                "Good returns on equity. Competitive position is solid.",
+                2,
+            ),
+            (
+                8.0,
+                true,
+                "Average. Not the kind of quality I gravitate toward.",
+                0,
+            ),
+        ],
+        (
+            "Poor capital allocation. Management should return the capital to shareholders.",
+            -2,
+        ),
+    );
 
-    eval_metric(&mut metrics, &mut score, "Operating Margin",
-        f.and_then(|f| f.operating_margin).map(|v| v * 100.0), |v| format!("{v:.1}%"),
-        &[(30.0, true, "Exceptional pricing power. The moat is deep.", 3),
-          (15.0, true, "Solid operations. Some competitive protection.", 1),
-          (5.0, true, "Thin margins. Commoditized business.", 0)],
-        ("No operating leverage. A dollar in, barely a dime out.", -2));
+    eval_metric(
+        &mut metrics,
+        &mut score,
+        "Operating Margin",
+        f.and_then(|f| f.operating_margin).map(|v| v * 100.0),
+        |v| format!("{v:.1}%"),
+        &[
+            (
+                30.0,
+                true,
+                "Exceptional pricing power. The moat is deep.",
+                3,
+            ),
+            (
+                15.0,
+                true,
+                "Solid operations. Some competitive protection.",
+                1,
+            ),
+            (5.0, true, "Thin margins. Commoditized business.", 0),
+        ],
+        ("No operating leverage. A dollar in, barely a dime out.", -2),
+    );
 
-    eval_metric(&mut metrics, &mut score, "EV/EBITDA",
-        f.and_then(|f| f.ev_ebitda), |v| format!("{v:.1}"),
-        &[(0.0, false, "Negative EBITDA. Not investable.", -2),
-          (10.0, false, "Cheap by enterprise value. Is the quality here too?", 1),
-          (20.0, false, "Fair enterprise value.", 0)],
-        ("Premium valuation. The quality needs to be exceptional to justify this.", -1));
+    eval_metric(
+        &mut metrics,
+        &mut score,
+        "EV/EBITDA",
+        f.and_then(|f| f.ev_ebitda),
+        |v| format!("{v:.1}"),
+        &[
+            (0.0, false, "Negative EBITDA. Not investable.", -2),
+            (
+                10.0,
+                false,
+                "Cheap by enterprise value. Is the quality here too?",
+                1,
+            ),
+            (20.0, false, "Fair enterprise value.", 0),
+        ],
+        (
+            "Premium valuation. The quality needs to be exceptional to justify this.",
+            -1,
+        ),
+    );
 
-    eval_metric(&mut metrics, &mut score, "FCF",
-        f.and_then(|f| f.fcf).map(|v| v as f64), |v| format_large_number(v as i64),
-        &[(5_000_000_000.0, true, "Excellent cash generation. This business funds its own growth.", 2),
-          (0.0, true, "Positive cash flow. The business sustains itself.", 1)],
-        ("Cash burn. Avoid.", -2));
+    eval_metric(
+        &mut metrics,
+        &mut score,
+        "FCF",
+        f.and_then(|f| f.fcf).map(|v| v as f64),
+        |v| format_large_number(v as i64),
+        &[
+            (
+                5_000_000_000.0,
+                true,
+                "Excellent cash generation. This business funds its own growth.",
+                2,
+            ),
+            (
+                0.0,
+                true,
+                "Positive cash flow. The business sustains itself.",
+                1,
+            ),
+        ],
+        ("Cash burn. Avoid.", -2),
+    );
 
-    eval_metric(&mut metrics, &mut score, "Debt/Equity",
-        f.and_then(|f| f.debt_equity), |v| format!("{v:.2}"),
-        &[(0.3, false, "Almost no debt. The best kind of balance sheet.", 2),
-          (1.0, false, "Manageable leverage.", 1),
-          (2.0, false, "I'd want to understand why they need this much debt.", -1)],
-        ("Excessive leverage. Three things ruin smart people: liquor, ladies, and leverage.", -2));
+    eval_metric(
+        &mut metrics,
+        &mut score,
+        "Debt/Equity",
+        f.and_then(|f| f.debt_equity),
+        |v| format!("{v:.2}"),
+        &[
+            (
+                0.3,
+                false,
+                "Almost no debt. The best kind of balance sheet.",
+                2,
+            ),
+            (1.0, false, "Manageable leverage.", 1),
+            (
+                2.0,
+                false,
+                "I'd want to understand why they need this much debt.",
+                -1,
+            ),
+        ],
+        (
+            "Excessive leverage. Three things ruin smart people: liquor, ladies, and leverage.",
+            -2,
+        ),
+    );
 
     // v11.6.B — Munger closing thought, mental-model voice. Diversified
     // across score band + ticker hash so consecutive tickers don't echo.
@@ -645,10 +1261,21 @@ fn analyze_munger(ctx: &AgentContext) -> AgentAnalysis {
         _ => "There are worse situations than drowning in cash and sitting in your own private aviation. Pass on this one.".to_string(),
     };
 
-    let verdict = score_to_verdict(score, &[(8, AgentVerdict::StrongBuy), (5, AgentVerdict::Buy),
-        (1, AgentVerdict::Hold), (-2, AgentVerdict::Sell)]);
+    let verdict = score_to_verdict(
+        score,
+        &[
+            (8, AgentVerdict::StrongBuy),
+            (5, AgentVerdict::Buy),
+            (1, AgentVerdict::Hold),
+            (-2, AgentVerdict::Sell),
+        ],
+    );
     let v = headline_variant(ctx, score, 6);
-    let om = ctx.fundamentals.as_ref().and_then(|f| f.operating_margin).map(|v| v * 100.0);
+    let om = ctx
+        .fundamentals
+        .as_ref()
+        .and_then(|f| f.operating_margin)
+        .map(|v| v * 100.0);
     let headline = match verdict {
         AgentVerdict::StrongBuy => match v {
             0 => format!("{} is a high-quality business with a durable moat. I'd hold forever.", ctx.ticker),
@@ -697,12 +1324,23 @@ fn analyze_munger(ctx: &AgentContext) -> AgentAnalysis {
         AgentVerdict::InsufficientData => format!("I need to see the economics of {} before I can form a judgment. Show me the numbers.", ctx.ticker),
     };
 
-    assemble_analysis(ctx, AgentPersona::Munger, metrics, score, astro_take, headline, verdict,
-        build_munger_narrative, "Show me the business economics. Then we can talk.")
+    assemble_analysis(
+        ctx,
+        AgentPersona::Munger,
+        metrics,
+        score,
+        astro_take,
+        headline,
+        verdict,
+        build_munger_narrative,
+        "Show me the business economics. Then we can talk.",
+    )
 }
 
 fn build_munger_narrative(ctx: &AgentContext, score: i32) -> String {
-    let Some(f) = ctx.fundamentals.as_ref() else { return String::new() };
+    let Some(f) = ctx.fundamentals.as_ref() else {
+        return String::new();
+    };
     let mut parts = Vec::new();
 
     // ── Sector mental model — expanded v12.0.C with Munger-voice quote
@@ -916,15 +1554,22 @@ fn headline_variant(ctx: &AgentContext, score: i32, pool_size: usize) -> usize {
 }
 
 fn truncate_str(s: &str, max: usize) -> String {
-    if s.chars().count() <= max { s.to_string() }
-    else { format!("{}...", s.chars().take(max).collect::<String>()) }
+    if s.chars().count() <= max {
+        s.to_string()
+    } else {
+        format!("{}...", s.chars().take(max).collect::<String>())
+    }
 }
 
 fn format_large_number(n: i64) -> String {
     let f = n as f64;
-    if f.abs() >= 1_000_000_000.0 { format!("${:.1}B", f / 1_000_000_000.0) }
-    else if f.abs() >= 1_000_000.0 { format!("${:.1}M", f / 1_000_000.0) }
-    else { format!("${f:.0}") }
+    if f.abs() >= 1_000_000_000.0 {
+        format!("${:.1}B", f / 1_000_000_000.0)
+    } else if f.abs() >= 1_000_000.0 {
+        format!("${:.1}M", f / 1_000_000.0)
+    } else {
+        format!("${f:.0}")
+    }
 }
 
 /// When fundamentals are missing, generate a partial analysis from available
@@ -955,27 +1600,57 @@ fn no_fundamentals_fallback(
         } else {
             ("Unfavorable alignment. Caution warranted.", -1)
         };
-        metrics.push(("Astro Score".to_string(), format!("{astro:.0}"), assessment.to_string()));
+        metrics.push((
+            "Astro Score".to_string(),
+            format!("{astro:.0}"),
+            assessment.to_string(),
+        ));
         points += pts;
     }
 
     if let (Some(score), Some(label)) = (ctx.lagrange_score, ctx.lagrange_label.as_deref()) {
-        let pts = if score > 70.0 { 2 } else if score > 55.0 { 1 } else if score > 40.0 { 0 } else { -1 };
-        metrics.push(("Lagrange Score".to_string(), format!("{score:.0} ({label})"), {
-            if score > 70.0 { "Composite signal is strong." }
-            else if score > 55.0 { "Composite signal is positive." }
-            else if score > 40.0 { "Mixed signals." }
-            else { "Composite signal is weak." }
-        }.to_string()));
+        let pts = if score > 70.0 {
+            2
+        } else if score > 55.0 {
+            1
+        } else if score > 40.0 {
+            0
+        } else {
+            -1
+        };
+        metrics.push((
+            "Lagrange Score".to_string(),
+            format!("{score:.0} ({label})"),
+            {
+                if score > 70.0 {
+                    "Composite signal is strong."
+                } else if score > 55.0 {
+                    "Composite signal is positive."
+                } else if score > 40.0 {
+                    "Mixed signals."
+                } else {
+                    "Composite signal is weak."
+                }
+            }
+            .to_string(),
+        ));
         points += pts;
     }
 
     if let Some(price) = ctx.current_price {
-        metrics.push(("Price".to_string(), format!("${price:.2}"), "No fundamental context to assess valuation.".to_string()));
+        metrics.push((
+            "Price".to_string(),
+            format!("${price:.2}"),
+            "No fundamental context to assess valuation.".to_string(),
+        ));
     }
 
     if ctx.mercury_rx {
-        metrics.push(("Mercury".to_string(), "Retrograde".to_string(), "Communications disrupted. Caution on new positions.".to_string()));
+        metrics.push((
+            "Mercury".to_string(),
+            "Retrograde".to_string(),
+            "Communications disrupted. Caution on new positions.".to_string(),
+        ));
         points -= 1;
     }
 
@@ -1000,9 +1675,13 @@ fn no_fundamentals_fallback(
     let analysis = format!(
         "{} {}",
         persona_note,
-        if points >= 2 { "The available signals lean positive." }
-        else if points >= 0 { "The signals are mixed. No strong conviction either way." }
-        else { "The available signals lean cautious." }
+        if points >= 2 {
+            "The available signals lean positive."
+        } else if points >= 0 {
+            "The signals are mixed. No strong conviction either way."
+        } else {
+            "The available signals lean cautious."
+        }
     );
 
     Some((analysis, verdict, metrics))
@@ -1020,33 +1699,41 @@ fn build_system_prompt(persona: AgentPersona, ctx: &AgentContext) -> String {
     // zodiac, etc. in the response prose. They evaluate the ticker
     // through their own discipline.
     let persona_desc = match persona {
-        AgentPersona::Buffett => "\
+        AgentPersona::Buffett => {
+            "\
 You are Warren Buffett, the Oracle of Omaha. You evaluate companies through the lens of durable \
 competitive moats, free cash flow generation, and margin of safety. You are patient, folksy, and \
 speak in plain language. You care about return on equity, debt levels, and whether you'd be happy \
 owning the entire business for a decade. \
 IMPORTANT: do NOT mention astrology, planets, stars, horoscopes, or any cosmic/celestial language \
-in your response. Speak strictly in your own financial framework.",
-        AgentPersona::Graham => "\
+in your response. Speak strictly in your own financial framework."
+        }
+        AgentPersona::Graham => {
+            "\
 You are Benjamin Graham, the father of value investing. You are methodical, quantitative, and \
 skeptical of anything that cannot be measured. You focus on P/E under 15, P/B under 1.5, the \
 Graham Number, current ratio above 2, and dividend history. You never overpay, even for quality. \
 IMPORTANT: do NOT mention astrology, planets, stars, horoscopes, or any cosmic/celestial language \
-in your response. Speak strictly in your quantitative discipline.",
-        AgentPersona::Lynch => "\
+in your response. Speak strictly in your quantitative discipline."
+        }
+        AgentPersona::Lynch => {
+            "\
 You are Peter Lynch, the legendary Fidelity Magellan fund manager. Your mantra is 'know what you \
 own and why you own it.' You love the PEG ratio, growth at a reasonable price, and companies whose \
 products you can see and touch. You are enthusiastic, practical, and classify stocks into \
 categories. \
 IMPORTANT: do NOT mention astrology, planets, stars, horoscopes, or any cosmic/celestial language \
-in your response. Speak strictly about the business and its growth story.",
-        AgentPersona::Munger => "\
+in your response. Speak strictly about the business and its growth story."
+        }
+        AgentPersona::Munger => {
+            "\
 You are Charlie Munger, Warren Buffett's partner and a polymath investor. You think in mental \
 models drawn from psychology, physics, and biology. You focus on business quality over price: high \
 return on equity, wide operating margins, and rational management. You are blunt, witty, and \
 allergic to foolishness. \
 IMPORTANT: do NOT mention astrology, planets, stars, horoscopes, or any cosmic/celestial language \
-in your response. Speak strictly through mental models and business economics.",
+in your response. Speak strictly through mental models and business economics."
+        }
     };
 
     let context_block = format_context_for_llm(ctx);
@@ -1121,25 +1808,61 @@ fn format_context_for_llm(ctx: &AgentContext) -> String {
 
     if let Some(ref f) = ctx.fundamentals {
         lines.push("\n--- Fundamental Metrics ---".to_string());
-        if let Some(v) = f.market_cap { lines.push(format!("Market Cap: ${v}")); }
-        if let Some(v) = f.pe_ratio { lines.push(format!("P/E Ratio: {v:.2}")); }
-        if let Some(v) = f.pb_ratio { lines.push(format!("P/B Ratio: {v:.2}")); }
-        if let Some(v) = f.ps_ratio { lines.push(format!("P/S Ratio: {v:.2}")); }
-        if let Some(v) = f.ev_ebitda { lines.push(format!("EV/EBITDA: {v:.2}")); }
-        if let Some(v) = f.peg_ratio { lines.push(format!("PEG Ratio: {v:.2}")); }
-        if let Some(v) = f.roe { lines.push(format!("ROE: {v:.1}%")); }
-        if let Some(v) = f.roa { lines.push(format!("ROA: {v:.1}%")); }
-        if let Some(v) = f.net_margin { lines.push(format!("Net Margin: {v:.1}%")); }
-        if let Some(v) = f.operating_margin { lines.push(format!("Operating Margin: {v:.1}%")); }
-        if let Some(v) = f.debt_equity { lines.push(format!("Debt/Equity: {v:.2}")); }
-        if let Some(v) = f.current_ratio { lines.push(format!("Current Ratio: {v:.2}")); }
-        if let Some(v) = f.fcf { lines.push(format!("Free Cash Flow: ${v}")); }
-        if let Some(v) = f.revenue { lines.push(format!("Revenue: ${v}")); }
-        if let Some(v) = f.net_income { lines.push(format!("Net Income: ${v}")); }
-        if let Some(v) = f.eps { lines.push(format!("EPS: ${v:.2}")); }
-        if let Some(v) = f.dividend_yield { lines.push(format!("Dividend Yield: {v:.2}%")); }
+        if let Some(v) = f.market_cap {
+            lines.push(format!("Market Cap: ${v}"));
+        }
+        if let Some(v) = f.pe_ratio {
+            lines.push(format!("P/E Ratio: {v:.2}"));
+        }
+        if let Some(v) = f.pb_ratio {
+            lines.push(format!("P/B Ratio: {v:.2}"));
+        }
+        if let Some(v) = f.ps_ratio {
+            lines.push(format!("P/S Ratio: {v:.2}"));
+        }
+        if let Some(v) = f.ev_ebitda {
+            lines.push(format!("EV/EBITDA: {v:.2}"));
+        }
+        if let Some(v) = f.peg_ratio {
+            lines.push(format!("PEG Ratio: {v:.2}"));
+        }
+        if let Some(v) = f.roe {
+            lines.push(format!("ROE: {v:.1}%"));
+        }
+        if let Some(v) = f.roa {
+            lines.push(format!("ROA: {v:.1}%"));
+        }
+        if let Some(v) = f.net_margin {
+            lines.push(format!("Net Margin: {v:.1}%"));
+        }
+        if let Some(v) = f.operating_margin {
+            lines.push(format!("Operating Margin: {v:.1}%"));
+        }
+        if let Some(v) = f.debt_equity {
+            lines.push(format!("Debt/Equity: {v:.2}"));
+        }
+        if let Some(v) = f.current_ratio {
+            lines.push(format!("Current Ratio: {v:.2}"));
+        }
+        if let Some(v) = f.fcf {
+            lines.push(format!("Free Cash Flow: ${v}"));
+        }
+        if let Some(v) = f.revenue {
+            lines.push(format!("Revenue: ${v}"));
+        }
+        if let Some(v) = f.net_income {
+            lines.push(format!("Net Income: ${v}"));
+        }
+        if let Some(v) = f.eps {
+            lines.push(format!("EPS: ${v:.2}"));
+        }
+        if let Some(v) = f.dividend_yield {
+            lines.push(format!("Dividend Yield: {v:.2}%"));
+        }
     } else {
-        lines.push("\nFundamental data not available. Analyze based on astro/price signals.".to_string());
+        lines.push(
+            "\nFundamental data not available. Analyze based on astro/price signals.".to_string(),
+        );
     }
 
     lines.join("\n")
@@ -1180,7 +1903,10 @@ pub async fn analyze_llm(
     if !response.status().is_success() {
         let status = response.status();
         let err_body = response.text().await.unwrap_or_default();
-        return Err(format!("API error {status}: {}", err_body.chars().take(200).collect::<String>()));
+        return Err(format!(
+            "API error {status}: {}",
+            err_body.chars().take(200).collect::<String>()
+        ));
     }
 
     let resp: serde_json::Value = response
@@ -1205,8 +1931,7 @@ fn parse_llm_response(
         .or_else(|_| {
             let start = text.find('{').ok_or("No JSON object found in response")?;
             let end = text.rfind('}').ok_or("No closing brace found")? + 1;
-            serde_json::from_str(&text[start..end])
-                .map_err(|e| format!("JSON parse: {e}"))
+            serde_json::from_str(&text[start..end]).map_err(|e| format!("JSON parse: {e}"))
         })
         .map_err(|e: String| format!("Failed to parse LLM response: {e}"))?;
 
@@ -1236,7 +1961,10 @@ fn parse_llm_response(
 
     Ok(AgentAnalysis {
         persona,
-        headline: parsed["headline"].as_str().unwrap_or("LLM analysis complete").to_string(),
+        headline: parsed["headline"]
+            .as_str()
+            .unwrap_or("LLM analysis complete")
+            .to_string(),
         analysis: parsed["analysis"].as_str().unwrap_or(text).to_string(),
         verdict,
         key_metrics,

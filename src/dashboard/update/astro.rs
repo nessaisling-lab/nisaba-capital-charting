@@ -35,7 +35,9 @@ pub(crate) fn handle(state: &mut Dashboard, message: &Message) -> Option<Task<Me
                     async move {
                         tokio::task::spawn_blocking(move || {
                             crate::update::helpers::compute_forecast(ticker, positions)
-                        }).await.unwrap_or_default()
+                        })
+                        .await
+                        .unwrap_or_default()
                     },
                     Message::ForecastComputed,
                 ))
@@ -85,7 +87,9 @@ pub(crate) fn handle(state: &mut Dashboard, message: &Message) -> Option<Task<Me
             let today = chrono::Local::now().date_naive();
             for ev in events.iter() {
                 let delta = (ev.fetch_date - today).num_days();
-                if delta.abs() > 7 { continue; }
+                if delta.abs() > 7 {
+                    continue;
+                }
                 let key = format!("retro:{}:{}:{}", ev.planet, ev.station, ev.fetch_date);
                 if state.transit_pill_keys.insert(key) {
                     let station_label = if ev.station == "Rx" {
@@ -93,10 +97,15 @@ pub(crate) fn handle(state: &mut Dashboard, message: &Message) -> Option<Task<Me
                     } else {
                         "stations direct"
                     };
-                    let when = if delta == 0 { "today".to_string() }
-                               else if delta == 1 { "tomorrow".to_string() }
-                               else if delta > 0 { format!("in {delta}d") }
-                               else { format!("{}d ago", -delta) };
+                    let when = if delta == 0 {
+                        "today".to_string()
+                    } else if delta == 1 {
+                        "tomorrow".to_string()
+                    } else if delta > 0 {
+                        format!("in {delta}d")
+                    } else {
+                        format!("{}d ago", -delta)
+                    };
                     let id = state.next_notif_id();
                     let n = crate::notifications::Notification::new(
                         id,
@@ -145,7 +154,10 @@ pub(crate) fn handle(state: &mut Dashboard, message: &Message) -> Option<Task<Me
         Message::CalendarPrevMonth => {
             let mut m = state.calendar_month as i32 - 3;
             let mut y = state.calendar_year;
-            while m < 1 { m += 12; y -= 1; }
+            while m < 1 {
+                m += 12;
+                y -= 1;
+            }
             state.calendar_month = m as u32;
             state.calendar_year = y;
             Some(state.refresh_calendar())
@@ -153,7 +165,10 @@ pub(crate) fn handle(state: &mut Dashboard, message: &Message) -> Option<Task<Me
         Message::CalendarNextMonth => {
             let mut m = state.calendar_month as i32 + 3;
             let mut y = state.calendar_year;
-            while m > 12 { m -= 12; y += 1; }
+            while m > 12 {
+                m -= 12;
+                y += 1;
+            }
             state.calendar_month = m as u32;
             state.calendar_year = y;
             Some(state.refresh_calendar())
@@ -202,20 +217,27 @@ fn rebuild_lifecycle_cache(state: &mut Dashboard, ipo: chrono::NaiveDate) {
     let target_year = chrono::Datelike::year(&today);
 
     // Solar Return.
-    let sr_compute = nisaba_engine::astrology::solar_return::compute_solar_return(
-        &natal, target_year,
-    );
+    let sr_compute =
+        nisaba_engine::astrology::solar_return::compute_solar_return(&natal, target_year);
     let sr_line = match &sr_compute {
         Ok(sr) => nisaba_engine::astrology::solar_return::summary_line(sr),
         Err(_) => "Solar Return unavailable.".to_string(),
     };
     let sr_aspect_lines: Vec<String> = match &sr_compute {
-        Ok(sr) => sr.aspects_to_natal.iter().take(5).map(|a| {
-            format!(
-                "  · SR {} {} natal {} (orb {:.1}°)",
-                a.sr_planet.name(), a.aspect.name(), a.natal_planet.name(), a.orb,
-            )
-        }).collect(),
+        Ok(sr) => sr
+            .aspects_to_natal
+            .iter()
+            .take(5)
+            .map(|a| {
+                format!(
+                    "  · SR {} {} natal {} (orb {:.1}°)",
+                    a.sr_planet.name(),
+                    a.aspect.name(),
+                    a.natal_planet.name(),
+                    a.orb,
+                )
+            })
+            .collect(),
         Err(_) => vec![],
     };
 
@@ -241,10 +263,11 @@ fn rebuild_lifecycle_cache(state: &mut Dashboard, ipo: chrono::NaiveDate) {
     let mars_line = format_return("Mars return", Planet::Mars);
 
     // Progressed Sun.
-    let prog_line = match nisaba_engine::astrology::progressions::compute_progressed_chart(&natal, today) {
-        Ok(prog) => nisaba_engine::astrology::progressions::summary_line(&prog),
-        Err(_) => "Progressed chart unavailable.".to_string(),
-    };
+    let prog_line =
+        match nisaba_engine::astrology::progressions::compute_progressed_chart(&natal, today) {
+            Ok(prog) => nisaba_engine::astrology::progressions::summary_line(&prog),
+            Err(_) => "Progressed chart unavailable.".to_string(),
+        };
 
     state.lifecycle_cache = Some(crate::state::LifecycleSnapshot {
         ticker,
@@ -265,10 +288,7 @@ fn rebuild_lifecycle_cache(state: &mut Dashboard, ipo: chrono::NaiveDate) {
 /// Progressed Sun ingresses are rare (~once every 30 years) but mark
 /// major character shifts. Progressed Moon ingresses every ~2.3 years
 /// set the emotional tone.
-fn emit_progression_ingress_pills(
-    state: &mut Dashboard,
-    ipo: chrono::NaiveDate,
-) {
+fn emit_progression_ingress_pills(state: &mut Dashboard, ipo: chrono::NaiveDate) {
     use nisaba_engine::astrology::natal::NatalChart;
     use nisaba_engine::astrology::progressions::upcoming_sign_ingresses;
 
@@ -286,12 +306,17 @@ fn emit_progression_ingress_pills(
     for ev in ingresses.iter() {
         // Only surface ingresses within the next 90 days — that's the
         // window where the user can act on the signal.
-        if ev.days_offset < 0 || ev.days_offset > 90 { continue; }
+        if ev.days_offset < 0 || ev.days_offset > 90 {
+            continue;
+        }
 
-        let key = format!("{}:{:?}:{}:{}",
+        let key = format!(
+            "{}:{:?}:{}:{}",
             ticker, ev.planet, ev.from_sign, ev.ingress_date,
         );
-        if !state.progression_pill_keys.insert(key) { continue; }
+        if !state.progression_pill_keys.insert(key) {
+            continue;
+        }
 
         let id = state.next_notif_id();
         let n = crate::notifications::Notification::new(

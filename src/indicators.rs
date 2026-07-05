@@ -1,6 +1,8 @@
 //! Technical indicator math shared between the scraper and dashboard binaries.
 
-use crate::models::{AstroScore, MacroIndicator, PriceRow, RssToneScore, SentimentScore, ShortInterest};
+use crate::models::{
+    AstroScore, MacroIndicator, PriceRow, RssToneScore, SentimentScore, ShortInterest,
+};
 
 // ---------------------------------------------------------------------------
 // Core math
@@ -17,7 +19,9 @@ pub fn sma(prices: &[f32], period: usize) -> Vec<Option<f32>> {
 
 pub fn ema(prices: &[f32], period: usize) -> Vec<Option<f32>> {
     let mut out = vec![None; prices.len()];
-    if prices.len() < period { return out; }
+    if prices.len() < period {
+        return out;
+    }
     let k = 2.0 / (period as f32 + 1.0);
     let seed: f32 = prices[..period].iter().sum::<f32>() / period as f32;
     out[period - 1] = Some(seed);
@@ -29,7 +33,10 @@ pub fn ema(prices: &[f32], period: usize) -> Vec<Option<f32>> {
     out
 }
 
-pub fn bollinger_bands(prices: &[f32], period: usize) -> (Vec<Option<f32>>, Vec<Option<f32>>, Vec<Option<f32>>) {
+pub fn bollinger_bands(
+    prices: &[f32],
+    period: usize,
+) -> (Vec<Option<f32>>, Vec<Option<f32>>, Vec<Option<f32>>) {
     let mid = sma(prices, period);
     let mut upper = vec![None; prices.len()];
     let mut lower = vec![None; prices.len()];
@@ -50,16 +57,28 @@ pub fn bollinger_bands(prices: &[f32], period: usize) -> (Vec<Option<f32>>, Vec<
 
 pub fn rsi(prices: &[f32], period: usize) -> Vec<Option<f32>> {
     let mut out = vec![None; prices.len()];
-    if prices.len() <= period { return out; }
+    if prices.len() <= period {
+        return out;
+    }
     let mut avg_gain = 0.0f32;
     let mut avg_loss = 0.0f32;
     for i in 1..=period {
         let d = prices[i] - prices[i - 1];
-        if d >= 0.0 { avg_gain += d; } else { avg_loss -= d; }
+        if d >= 0.0 {
+            avg_gain += d;
+        } else {
+            avg_loss -= d;
+        }
     }
     avg_gain /= period as f32;
     avg_loss /= period as f32;
-    let rs_val = |ag: f32, al: f32| if al == 0.0 { 100.0 } else { 100.0 - 100.0 / (1.0 + ag / al) };
+    let rs_val = |ag: f32, al: f32| {
+        if al == 0.0 {
+            100.0
+        } else {
+            100.0 - 100.0 / (1.0 + ag / al)
+        }
+    };
     out[period] = Some(rs_val(avg_gain, avg_loss));
     for i in (period + 1)..prices.len() {
         let d = prices[i] - prices[i - 1];
@@ -102,14 +121,14 @@ pub fn macd(prices: &[f32]) -> (Vec<Option<f32>>, Vec<Option<f32>>) {
 // ---------------------------------------------------------------------------
 
 pub struct Indicators {
-    pub sma20:     Vec<Option<f32>>,
-    pub sma50:     Vec<Option<f32>>,
-    pub sma200:    Vec<Option<f32>>,
-    pub bb_upper:  Vec<Option<f32>>,
-    pub bb_lower:  Vec<Option<f32>>,
-    pub rsi_vals:  Vec<Option<f32>>,
+    pub sma20: Vec<Option<f32>>,
+    pub sma50: Vec<Option<f32>>,
+    pub sma200: Vec<Option<f32>>,
+    pub bb_upper: Vec<Option<f32>>,
+    pub bb_lower: Vec<Option<f32>>,
+    pub rsi_vals: Vec<Option<f32>>,
     pub macd_line: Vec<Option<f32>>,
-    pub macd_sig:  Vec<Option<f32>>,
+    pub macd_sig: Vec<Option<f32>>,
 }
 
 impl Indicators {
@@ -120,7 +139,16 @@ impl Indicators {
         let (_, bb_upper, bb_lower) = bollinger_bands(prices, 20);
         let rsi_vals = rsi(prices, 14);
         let (macd_line, macd_sig) = macd(prices);
-        Self { sma20, sma50, sma200, bb_upper, bb_lower, rsi_vals, macd_line, macd_sig }
+        Self {
+            sma20,
+            sma50,
+            sma200,
+            bb_upper,
+            bb_lower,
+            rsi_vals,
+            macd_line,
+            macd_sig,
+        }
     }
 
     pub fn last<T: Copy>(v: &[Option<T>]) -> Option<T> {
@@ -154,16 +182,19 @@ pub fn compute_lagrange_score(
     short_interest: &Option<ShortInterest>,
     rss_tone: &Option<RssToneScore>,
 ) -> (f32, String, LagrangeComponents) {
-    let latest = rows.first()
+    let latest = rows
+        .first()
         .and_then(|r| r.close.to_string().parse::<f32>().ok())
         .unwrap_or(0.0);
 
     // --- Sentiment: AV first, RSS tone fallback ---
-    let av_sent = sentiment.as_ref()
+    let av_sent = sentiment
+        .as_ref()
         .and_then(|s| s.sentiment_score.as_ref())
         .and_then(|v| v.to_string().parse::<f32>().ok())
         .map(|v| (v + 1.0) * 50.0); // -1..+1 → 0..100
-    let rss_sent = rss_tone.as_ref()
+    let rss_sent = rss_tone
+        .as_ref()
         .and_then(|r| r.tone_score.as_ref())
         .and_then(|v| v.to_string().parse::<f32>().ok())
         .map(|v| (v + 1.0) * 50.0);
@@ -175,12 +206,16 @@ pub fn compute_lagrange_score(
     let sma50 = Indicators::last(&indicators.sma50).unwrap_or(latest);
     let momentum = if sma50 > 0.0 {
         ((latest / sma50 - 1.0) * 500.0 + 50.0).clamp(0.0, 100.0)
-    } else { 50.0 };
-    let macd_v  = Indicators::last(&indicators.macd_line).unwrap_or(0.0);
-    let sig_v   = Indicators::last(&indicators.macd_sig).unwrap_or(0.0);
+    } else {
+        50.0
+    };
+    let macd_v = Indicators::last(&indicators.macd_line).unwrap_or(0.0);
+    let sig_v = Indicators::last(&indicators.macd_sig).unwrap_or(0.0);
     let macd_score = if latest > 0.0 {
         ((macd_v - sig_v) / latest * 500.0 + 50.0).clamp(0.0, 100.0)
-    } else { 50.0 };
+    } else {
+        50.0
+    };
     // Adaptive: if sentiment data exists, include it (20%); otherwise RSI+momentum+MACD
     // split the full weight among available sub-components
     let fin_score = if has_sentiment {
@@ -188,7 +223,8 @@ pub fn compute_lagrange_score(
     } else {
         // No sentiment at all → redistribute to technical sub-components
         rsi_v * 0.375 + momentum * 0.375 + macd_score * 0.25
-    }.clamp(0.0, 100.0);
+    }
+    .clamp(0.0, 100.0);
 
     // Astrology component
     let astro = astro_score
@@ -198,7 +234,8 @@ pub fn compute_lagrange_score(
 
     // Macro component (VIX + yield spread)
     let find_macro = |id: &str| -> Option<f32> {
-        macro_data.iter()
+        macro_data
+            .iter()
             .find(|m| m.series_id == id)
             .and_then(|m| m.value.as_ref())
             .and_then(|v| v.to_string().parse::<f32>().ok())
@@ -218,8 +255,20 @@ pub fn compute_lagrange_score(
             let old = rows[4].close.to_string().parse::<f32>().unwrap_or(latest);
             latest > old
         };
-        let base: f32 = if pct > 30.0 { 75.0 } else if pct > 20.0 { 65.0 } else if pct > 10.0 { 50.0 } else { 40.0 };
-        let bonus: f32 = if price_rising && pct > 15.0 { 15.0 } else { 0.0 };
+        let base: f32 = if pct > 30.0 {
+            75.0
+        } else if pct > 20.0 {
+            65.0
+        } else if pct > 10.0 {
+            50.0
+        } else {
+            40.0
+        };
+        let bonus: f32 = if price_rising && pct > 15.0 {
+            15.0
+        } else {
+            0.0
+        };
         Some((base + bonus).clamp(0.0, 100.0))
     });
     let has_short = short_computed.is_some();
@@ -229,27 +278,26 @@ pub fn compute_lagrange_score(
     // Base weights: astro 0.40, fin 0.25, macro 0.20, short 0.15
     // Only include short squeeze weight if we have real data.
     // Astro, fin, and macro are always computed (from local/price/FRED data).
-    let mut components: Vec<(f32, f32)> = vec![
-        (astro,       0.40),
-        (fin_score,   0.25),
-        (macro_score, 0.20),
-    ];
+    let mut components: Vec<(f32, f32)> =
+        vec![(astro, 0.40), (fin_score, 0.25), (macro_score, 0.20)];
     if has_short {
         components.push((short_score, 0.15));
     }
     let total_weight: f32 = components.iter().map(|(_, w)| w).sum();
-    let score = components.iter()
+    let score = components
+        .iter()
         .map(|(s, w)| s * w / total_weight)
         .sum::<f32>()
         .clamp(0.0, 100.0);
 
     let label = match score as u32 {
-        0..=24  => "Misaligned",
+        0..=24 => "Misaligned",
         25..=44 => "Unfavorable",
         45..=55 => "Neutral",
         56..=75 => "Favorable",
-        _       => "Optimal",
-    }.to_string();
+        _ => "Optimal",
+    }
+    .to_string();
 
     let concordance = compute_concordance(astro, fin_score);
 
@@ -267,13 +315,13 @@ pub fn compute_lagrange_score(
 
 /// Breakdown of each Lagrange component — stored in lagrange_history for debugging.
 pub struct LagrangeComponents {
-    pub fin_score:      f32,
-    pub astro_score:    f32,
-    pub macro_score:    f32,
-    pub short_score:    f32,
-    pub concordance:    Concordance,
+    pub fin_score: f32,
+    pub astro_score: f32,
+    pub macro_score: f32,
+    pub short_score: f32,
+    pub concordance: Concordance,
     /// True when neither AV sentiment nor RSS tone had data (fully adaptive).
-    pub rss_tone_used:  bool,
+    pub rss_tone_used: bool,
 }
 
 // ---------------------------------------------------------------------------
@@ -302,20 +350,20 @@ impl Concordance {
     pub fn name(self) -> &'static str {
         match self {
             Concordance::StrongConfirm => "Strong Confirm",
-            Concordance::MildConfirm   => "Mild Confirm",
-            Concordance::Divergence    => "Divergence",
-            Concordance::MildDeny      => "Mild Deny",
-            Concordance::StrongDeny    => "Strong Deny",
+            Concordance::MildConfirm => "Mild Confirm",
+            Concordance::Divergence => "Divergence",
+            Concordance::MildDeny => "Mild Deny",
+            Concordance::StrongDeny => "Strong Deny",
         }
     }
 
     pub fn symbol(self) -> &'static str {
         match self {
             Concordance::StrongConfirm => "++",
-            Concordance::MildConfirm   => "+",
-            Concordance::Divergence    => "!",
-            Concordance::MildDeny      => "-",
-            Concordance::StrongDeny    => "--",
+            Concordance::MildConfirm => "+",
+            Concordance::Divergence => "!",
+            Concordance::MildDeny => "-",
+            Concordance::StrongDeny => "--",
         }
     }
 }
@@ -328,12 +376,12 @@ pub fn compute_concordance(astro: f32, fin: f32) -> Concordance {
     let fin_weak = fin < 40.0;
 
     match (astro_favorable, astro_unfavorable, fin_strong, fin_weak) {
-        (true, _, true, _)  => Concordance::StrongConfirm,
-        (true, _, _, true)  => Concordance::Divergence,  // Astro says buy, financials say sell
-        (true, _, _, _)     => Concordance::MildConfirm, // Astro favorable, financials neutral
-        (_, true, true, _)  => Concordance::Divergence,  // Astro says sell, financials say buy
-        (_, true, _, true)  => Concordance::StrongDeny,
-        (_, true, _, _)     => Concordance::MildDeny,    // Astro unfavorable, financials neutral
-        _                   => Concordance::MildConfirm, // Both neutral
+        (true, _, true, _) => Concordance::StrongConfirm,
+        (true, _, _, true) => Concordance::Divergence, // Astro says buy, financials say sell
+        (true, _, _, _) => Concordance::MildConfirm,   // Astro favorable, financials neutral
+        (_, true, true, _) => Concordance::Divergence, // Astro says sell, financials say buy
+        (_, true, _, true) => Concordance::StrongDeny,
+        (_, true, _, _) => Concordance::MildDeny, // Astro unfavorable, financials neutral
+        _ => Concordance::MildConfirm,            // Both neutral
     }
 }

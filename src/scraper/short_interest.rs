@@ -47,7 +47,7 @@ pub async fn fetch_all_short_interest(
     finra_api_key: Arc<String>,
     extra_tickers: &[String],
 ) {
-    let since = (Utc::now() - chrono::Duration::days(14))
+    let since = (Utc::now() - chrono::Duration::days(730))
         .format("%Y-%m-%d")
         .to_string();
 
@@ -98,7 +98,9 @@ async fn fetch_finra_ticker(
         anyhow::bail!("FINRA API returned HTTP {status}: {body}");
     }
 
-    let records: Vec<FinraShortRecord> = resp.json().await
+    let records: Vec<FinraShortRecord> = resp
+        .json()
+        .await
         .context("Failed to parse FINRA API response")?;
 
     // Aggregate multiple reporting-facility rows into one row per (ticker, date)
@@ -161,7 +163,8 @@ async fn fetch_finra_ticker(
 
 fn parse_quantity(val: &Option<serde_json::Value>) -> i64 {
     match val {
-        Some(v) => v.as_i64()
+        Some(v) => v
+            .as_i64()
             .or_else(|| v.as_f64().map(|f| f as i64))
             .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
             .unwrap_or(0),

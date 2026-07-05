@@ -4,7 +4,7 @@
 //! because it's THE product differentiator. Everything else exists to verify
 //! and contextualize the astrological signal.
 
-use crate::icons;
+use crate::icons::{self, IconData};
 
 /// The eight dashboard tabs, in display order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,15 +48,15 @@ impl Tab {
 
     pub fn label(self) -> &'static str {
         match self {
-            Tab::Astrology    => "Astrology",
-            Tab::Overview     => "Overview",
-            Tab::Universe     => "Universe",
+            Tab::Astrology => "Astrology",
+            Tab::Overview => "Overview",
+            Tab::Universe => "Universe",
             Tab::Fundamentals => "Fundamentals",
-            Tab::Research     => "Research",
-            Tab::Portfolio    => "Portfolio",
-            Tab::PaperTrail   => "Paper Trail",
+            Tab::Research => "Research",
+            Tab::Portfolio => "Portfolio",
+            Tab::PaperTrail => "Paper Trail",
             Tab::Encyclopedia => "Encyclopedia",
-            Tab::Settings     => "Settings",
+            Tab::Settings => "Settings",
         }
     }
 
@@ -66,17 +66,17 @@ impl Tab {
     }
 
     /// Phosphor icon codepoint for this tab.
-    pub fn icon(self) -> char {
+    pub fn icon(self) -> IconData {
         match self {
-            Tab::Astrology    => icons::STARS,
-            Tab::Overview     => icons::SPEEDOMETER,
-            Tab::Universe     => icons::GLOBE,
-            Tab::Fundamentals => icons::BAR_CHART,
-            Tab::Research     => icons::NEWSPAPER,
-            Tab::Portfolio    => icons::BRIEFCASE,
-            Tab::PaperTrail   => icons::TARGET,
-            Tab::Encyclopedia => icons::BOOK_OPEN,
-            Tab::Settings     => icons::GEAR,
+            Tab::Astrology => IconData::Svg(icons::DIVINESHEAF_SVG),
+            Tab::Overview => IconData::Svg(icons::TABLET_SVG),
+            Tab::Universe => IconData::Svg(icons::DINGIR_SVG),
+            Tab::Fundamentals => IconData::Svg(icons::GRAIN_SVG),
+            Tab::Research => IconData::Svg(icons::STYLUS_SVG),
+            Tab::Portfolio => IconData::Svg(icons::CADUCEUS_SVG),
+            Tab::PaperTrail => IconData::Svg(icons::GRAIN_SVG),
+            Tab::Encyclopedia => IconData::Svg(icons::NAGA_SVG),
+            Tab::Settings => IconData::Phosphor(icons::GEAR),
         }
     }
 }

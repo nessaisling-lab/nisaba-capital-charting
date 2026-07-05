@@ -1,5 +1,8 @@
 use iced::widget::canvas::Canvas;
-use iced::widget::{button, column, container, mouse_area, pick_list, pin, row, rule, stack, text, text_input, tooltip, Column, Shader};
+use iced::widget::{
+    button, column, container, mouse_area, pick_list, pin, row, stack, text, text_input, tooltip,
+    Column, Shader, Space,
+};
 use iced::{Alignment, Color, Element, Length};
 
 // v11.3 — natal wheel overlay constants (must match WGSL shader)
@@ -13,11 +16,20 @@ const GLYPH_SIZE: f32 = 14.0;
 
 fn planet_glyph(name: &str) -> &'static str {
     match name {
-        "Sun" => "\u{2609}", "Moon" => "\u{263D}", "Mercury" => "\u{263F}",
-        "Venus" => "\u{2640}", "Mars" => "\u{2642}", "Jupiter" => "\u{2643}",
-        "Saturn" => "\u{2644}", "Uranus" => "\u{2645}", "Neptune" => "\u{2646}",
-        "Pluto" => "\u{2647}", "North Node" => "\u{260A}", "South Node" => "\u{260B}",
-        "Chiron" => "\u{26B7}", _ => "\u{2022}",
+        "Sun" => "\u{2609}",
+        "Moon" => "\u{263D}",
+        "Mercury" => "\u{263F}",
+        "Venus" => "\u{2640}",
+        "Mars" => "\u{2642}",
+        "Jupiter" => "\u{2643}",
+        "Saturn" => "\u{2644}",
+        "Uranus" => "\u{2645}",
+        "Neptune" => "\u{2646}",
+        "Pluto" => "\u{2647}",
+        "North Node" => "\u{260A}",
+        "South Node" => "\u{260B}",
+        "Chiron" => "\u{26B7}",
+        _ => "\u{2022}",
     }
 }
 
@@ -34,15 +46,16 @@ fn planet_pixel_pos(longitude: f64, radius: f32, chart_px: f32) -> (f32, f32) {
     (px, py)
 }
 
+use super::shared::{card, editorial_heading, section_rule};
 use crate::astrology::{build_transits_section, build_wheel_legend};
 use crate::calendar::AstroCalendar;
-use crate::shaders::NatalWheel3DProgram;
 use crate::font;
 use crate::icons;
+use crate::shaders::NatalWheel3DProgram;
 use crate::state::{BacktestWindowChoice, ChartSize, Dashboard, Message};
-use super::shared::{icon_eyebrow, section_rule};
 use crate::strategy::Condition;
 use crate::theme;
+use crate::charts::EquityCurve;
 
 impl Dashboard {
     pub(crate) fn view_astrology(&self) -> Element<'_, Message> {
@@ -60,10 +73,14 @@ impl Dashboard {
 
         let astrology_section: Element<Message> = if self.natal_positions.is_empty() {
             column![
-                text(format!("{} Astrology", self.selected_ticker)).font(font::DISPLAY).size(theme::text_lg()),
-                rule::horizontal(1),
-                text(format!("No birth chart yet for {}.", self.selected_ticker)).size(theme::text_base()),
-                text("The scraper enriches ~50 tickers per day via SEC EDGAR.").size(theme::text_sm()),
+                text(format!("{} Astrology", self.selected_ticker))
+                    .font(font::DISPLAY)
+                    .size(theme::text_lg()),
+                Space::new().height(Length::Fixed(8.0)),
+                text(format!("No birth chart yet for {}.", self.selected_ticker))
+                    .size(theme::text_base()),
+                text("The scraper enriches ~50 tickers per day via SEC EDGAR.")
+                    .size(theme::text_sm()),
                 text("Once an IPO date is found, the natal chart is computed automatically.")
                     .size(theme::text_sm()),
             ]
@@ -72,7 +89,9 @@ impl Dashboard {
         } else {
             let p = theme::palette();
             // Active zodiac sign from Sun's transit longitude (first transit = Sun)
-            let active_sign = self.daily_transits.first()
+            let active_sign = self
+                .daily_transits
+                .first()
                 .map(|sun| (sun.longitude as f32 / 30.0).floor().clamp(0.0, 11.0))
                 .unwrap_or(0.0);
 
@@ -82,16 +101,22 @@ impl Dashboard {
                 transit_positions: self.daily_transits.clone(),
                 bg_color: [p.bg.r, p.bg.g, p.bg.b, p.bg.a],
                 gold_color: [
-                    theme::NATAL_GOLD.r, theme::NATAL_GOLD.g,
-                    theme::NATAL_GOLD.b, theme::NATAL_GOLD.a,
+                    theme::NATAL_GOLD.r,
+                    theme::NATAL_GOLD.g,
+                    theme::NATAL_GOLD.b,
+                    theme::NATAL_GOLD.a,
                 ],
                 transit_color: [
-                    theme::TRANSIT_BLUE.r, theme::TRANSIT_BLUE.g,
-                    theme::TRANSIT_BLUE.b, theme::TRANSIT_BLUE.a,
+                    theme::TRANSIT_BLUE.r,
+                    theme::TRANSIT_BLUE.g,
+                    theme::TRANSIT_BLUE.b,
+                    theme::TRANSIT_BLUE.a,
                 ],
                 retro_color: [
-                    theme::RETROGRADE_RED.r, theme::RETROGRADE_RED.g,
-                    theme::RETROGRADE_RED.b, theme::RETROGRADE_RED.a,
+                    theme::RETROGRADE_RED.r,
+                    theme::RETROGRADE_RED.g,
+                    theme::RETROGRADE_RED.b,
+                    theme::RETROGRADE_RED.a,
                 ],
                 active_sign,
                 show_natal: self.show_natal_planets,
@@ -109,7 +134,11 @@ impl Dashboard {
                 let p = theme::palette();
                 container::Style {
                     background: Some(iced::Background::Color(p.surface)),
-                    border: iced::Border { color: p.gold, width: 1.0, radius: 3.0.into() },
+                    border: iced::Border {
+                        color: p.gold,
+                        width: 1.0,
+                        radius: 3.0.into(),
+                    },
                     ..Default::default()
                 }
             }
@@ -123,28 +152,33 @@ impl Dashboard {
                     // + critical/OOB flags so each glyph reveals its full
                     // narrative + precision context.
                     let decan = nisaba_engine::astrology::decans::decan_for_longitude(np.longitude);
-                    let sabian = nisaba_engine::astrology::sabian::sabian_for_longitude(np.longitude);
+                    let sabian =
+                        nisaba_engine::astrology::sabian::sabian_for_longitude(np.longitude);
                     let crit = nisaba_engine::astrology::critical::is_critical_degree(np.longitude);
                     let mut info = format!(
                         "{} in {} {:.1}°{}",
-                        np.planet, np.sign, np.degree,
+                        np.planet,
+                        np.sign,
+                        np.degree,
                         if np.retrograde { "  R" } else { "" }
                     );
                     info.push_str(&format!(
                         "\n• Decan: {}-{} {}",
-                        decan.ruler.name(), decan.sub_ruler.name(), decan.theme,
+                        decan.ruler.name(),
+                        decan.sub_ruler.name(),
+                        decan.theme,
                     ));
-                    info.push_str(&format!(
-                        "\n• Sabian {}°: {}",
-                        sabian.degree, sabian.image,
-                    ));
+                    info.push_str(&format!("\n• Sabian {}°: {}", sabian.degree, sabian.image,));
                     if let Some(c) = crit {
                         info.push_str(&format!("\n• {}", c.label()));
                     }
                     // Declination not stored in natal_positions table —
                     // approximate from longitude assuming β = 0 (sufficient
                     // accuracy for OOB tagging on outer planets).
-                    let approx_dec = nisaba_engine::astrology::ephemeris::ecliptic_to_declination(np.longitude, 0.0);
+                    let approx_dec = nisaba_engine::astrology::ephemeris::ecliptic_to_declination(
+                        np.longitude,
+                        0.0,
+                    );
                     if nisaba_engine::astrology::ephemeris::is_out_of_bounds(approx_dec) {
                         let dir = if approx_dec > 0.0 { "north" } else { "south" };
                         info.push_str(&format!("\n• Out-of-bounds {dir} ({:.1}°)", approx_dec));
@@ -155,7 +189,8 @@ impl Dashboard {
                     let hoverable = tooltip(
                         glyph,
                         container(text(info).size(theme::text_xs()))
-                            .padding([4, 8]).style(tip_style),
+                            .padding([4, 8])
+                            .style(tip_style),
                         tooltip::Position::Top,
                     );
                     layers.push(pin(hoverable).x(px).y(py).into());
@@ -173,7 +208,8 @@ impl Dashboard {
                     };
                     let info = format!(
                         "{} transiting {}{}",
-                        tp.planet, tp.sign,
+                        tp.planet,
+                        tp.sign,
                         if tp.retrograde { "  (Rx)" } else { "" }
                     );
                     let glyph = text(planet_glyph(&tp.planet))
@@ -182,7 +218,8 @@ impl Dashboard {
                     let hoverable = tooltip(
                         glyph,
                         container(text(info).size(theme::text_xs()))
-                            .padding([4, 8]).style(tip_style),
+                            .padding([4, 8])
+                            .style(tip_style),
                         tooltip::Position::Top,
                     );
                     layers.push(pin(hoverable).x(px).y(py).into());
@@ -200,37 +237,62 @@ impl Dashboard {
                     let p = theme::palette();
                     container::Style {
                         background: Some(iced::Background::Color(p.surface)),
-                        border: iced::Border { color: p.gold, width: 1.0, radius: 3.0.into() },
+                        border: iced::Border {
+                            color: p.gold,
+                            width: 1.0,
+                            radius: 3.0.into(),
+                        },
                         ..Default::default()
                     }
                 };
                 for obj in &self.astro_aspects {
-                    let Some(transit_planet) = obj["transit_planet"].as_str() else { continue };
-                    let Some(natal_planet)   = obj["natal_planet"].as_str()   else { continue };
-                    let Some(aspect_name)    = obj["aspect"].as_str()         else { continue };
-                    let symbol     = obj["aspect_symbol"].as_str().unwrap_or("");
-                    let orb        = obj["orb"].as_f64().unwrap_or(0.0);
-                    let applying   = obj["applying"].as_bool().unwrap_or(true);
-                    let dignity    = obj["dignity"].as_str().unwrap_or("");
-                    let effect     = obj["effect"].as_str().unwrap_or("—");
-                    let delta      = obj["score_delta"].as_f64().unwrap_or(0.0);
+                    let Some(transit_planet) = obj["transit_planet"].as_str() else {
+                        continue;
+                    };
+                    let Some(natal_planet) = obj["natal_planet"].as_str() else {
+                        continue;
+                    };
+                    let Some(aspect_name) = obj["aspect"].as_str() else {
+                        continue;
+                    };
+                    let symbol = obj["aspect_symbol"].as_str().unwrap_or("");
+                    let orb = obj["orb"].as_f64().unwrap_or(0.0);
+                    let applying = obj["applying"].as_bool().unwrap_or(true);
+                    let dignity = obj["dignity"].as_str().unwrap_or("");
+                    let effect = obj["effect"].as_str().unwrap_or("—");
+                    let delta = obj["score_delta"].as_f64().unwrap_or(0.0);
 
-                    let Some(np) = self.natal_positions.iter().find(|p| p.planet == natal_planet) else { continue };
-                    let Some(tp) = self.daily_transits.iter().find(|p| p.planet == transit_planet) else { continue };
+                    let Some(np) = self
+                        .natal_positions
+                        .iter()
+                        .find(|p| p.planet == natal_planet)
+                    else {
+                        continue;
+                    };
+                    let Some(tp) = self
+                        .daily_transits
+                        .iter()
+                        .find(|p| p.planet == transit_planet)
+                    else {
+                        continue;
+                    };
 
                     let (nx, ny) = planet_pixel_pos(np.longitude, R_NATAL, chart_px);
                     let (tx, ty) = planet_pixel_pos(tp.longitude, R_TRANSIT, chart_px);
 
                     let info = format!(
                         "{} {} {} {} {} (orb {:.1}°, {}{}{})\n→ {} ({:+.1})",
-                        transit_planet, symbol, natal_planet,
+                        transit_planet,
+                        symbol,
+                        natal_planet,
                         aspect_name,
                         if applying { "applying" } else { "separating" },
                         orb,
                         if dignity.is_empty() { "" } else { dignity },
                         if dignity.is_empty() { "" } else { ", " },
                         if applying { "tightening" } else { "loosening" },
-                        effect, delta,
+                        effect,
+                        delta,
                     );
 
                     // Three sample points: 30% from transit, midpoint, 30% from natal
@@ -247,7 +309,8 @@ impl Dashboard {
                         let tip = tooltip(
                             hit,
                             container(text(info_clone).size(theme::text_xs()))
-                                .padding([4, 8]).style(aspect_tip_style),
+                                .padding([4, 8])
+                                .style(aspect_tip_style),
                             tooltip::Position::Top,
                         );
                         layers.push(
@@ -276,28 +339,44 @@ impl Dashboard {
 
             // v11.0: Sun/Moon/Rising "Big Three" summary
             let big_three_row: Element<Message> = {
-                let sun_sign = self.natal_positions.iter()
+                let sun_sign = self
+                    .natal_positions
+                    .iter()
                     .find(|p| p.planet == "Sun")
                     .map(|p| p.sign.as_str())
                     .unwrap_or("—");
-                let moon_sign = self.natal_positions.iter()
+                let moon_sign = self
+                    .natal_positions
+                    .iter()
                     .find(|p| p.planet == "Moon")
                     .map(|p| p.sign.as_str())
                     .unwrap_or("—");
-                let rising_sign = self.natal_angles.as_ref()
+                let rising_sign = self
+                    .natal_angles
+                    .as_ref()
                     .map(|a| {
-                        let (sign, _) = nisaba_engine::astrology::ephemeris::longitude_to_sign(a.ascendant);
+                        let (sign, _) =
+                            nisaba_engine::astrology::ephemeris::longitude_to_sign(a.ascendant);
                         sign
                     })
                     .unwrap_or("—");
 
                 let gold = theme::palette().gold;
                 row![
-                    text(format!("☉ Sun: {sun_sign}")).font(font::INTER).size(theme::text_base()).color(gold),
+                    text(format!("☉ Sun: {sun_sign}"))
+                        .font(font::INTER)
+                        .size(theme::text_base())
+                        .color(gold),
                     text("  ·  ").size(theme::text_base()),
-                    text(format!("☽ Moon: {moon_sign}")).font(font::INTER).size(theme::text_base()).color(gold),
+                    text(format!("☽ Moon: {moon_sign}"))
+                        .font(font::INTER)
+                        .size(theme::text_base())
+                        .color(gold),
                     text("  ·  ").size(theme::text_base()),
-                    text(format!("↑ Rising: {rising_sign}")).font(font::INTER).size(theme::text_base()).color(gold),
+                    text(format!("↑ Rising: {rising_sign}"))
+                        .font(font::INTER)
+                        .size(theme::text_base())
+                        .color(gold),
                 ]
                 .spacing(0)
                 .align_y(Alignment::Center)
@@ -306,23 +385,34 @@ impl Dashboard {
 
             // v11.1: Layer visibility toggle buttons
             let make_toggle = |label: &str, visible: bool, msg: Message| -> Element<Message> {
-                let ico = if visible { icons::EYE } else { icons::EYE_SLASH };
+                let ico = if visible {
+                    icons::EYE
+                } else {
+                    icons::EYE_SLASH
+                };
                 let alpha = if visible { 1.0 } else { 0.4 };
                 let clr = iced::Color { a: alpha, ..p.gold };
                 button(
                     row![
-                        text(ico.to_string()).font(icons::PHOSPHOR).size(theme::text_xs()).color(clr),
+                        text(ico.to_string())
+                            .font(icons::PHOSPHOR)
+                            .size(theme::text_xs())
+                            .color(clr),
                         text(label.to_string()).size(theme::text_xs()).color(clr),
-                    ].spacing(3).align_y(Alignment::Center)
+                    ]
+                    .spacing(3)
+                    .align_y(Alignment::Center),
                 )
                 .on_press(msg)
                 .padding([2, 6])
-                .style(|_theme: &iced::Theme, _status| iced::widget::button::Style {
-                    background: None,
-                    border: iced::Border::default(),
-                    text_color: iced::Color::TRANSPARENT,
-                    ..Default::default()
-                })
+                .style(
+                    |_theme: &iced::Theme, _status| iced::widget::button::Style {
+                        background: None,
+                        border: iced::Border::default(),
+                        text_color: iced::Color::TRANSPARENT,
+                        ..Default::default()
+                    },
+                )
                 .into()
             };
             let size_picker = pick_list(
@@ -334,20 +424,24 @@ impl Dashboard {
 
             // v11.5.D2 — zoom readout + reset button
             let zoom_pct = (self.natal_zoom * 100.0).round() as i32;
-            let zoom_btn = button(
-                row![
-                    text(format!("{}%", zoom_pct)).size(theme::text_xs()),
-                ]
-                .spacing(2),
-            )
-            .on_press(Message::NatalWheelZoomReset)
-            .padding([2, 6]);
+            let zoom_btn =
+                button(row![text(format!("{}%", zoom_pct)).size(theme::text_xs()),].spacing(2))
+                    .on_press(Message::NatalWheelZoomReset)
+                    .padding([2, 6]);
 
             let layer_toggles = row![
-                make_toggle("Natal",   self.show_natal_planets,   Message::ToggleChartNatal),
-                make_toggle("Transit", self.show_transit_planets,  Message::ToggleChartTransit),
-                make_toggle("Aspects", self.show_aspects,          Message::ToggleChartAspects),
-                make_toggle("Retro",   self.show_retrogrades,      Message::ToggleChartRetrogrades),
+                make_toggle("Natal", self.show_natal_planets, Message::ToggleChartNatal),
+                make_toggle(
+                    "Transit",
+                    self.show_transit_planets,
+                    Message::ToggleChartTransit
+                ),
+                make_toggle("Aspects", self.show_aspects, Message::ToggleChartAspects),
+                make_toggle(
+                    "Retro",
+                    self.show_retrogrades,
+                    Message::ToggleChartRetrogrades
+                ),
                 iced::widget::Space::new().width(Length::Fixed(8.0)),
                 size_picker,
                 iced::widget::Space::new().width(Length::Fixed(8.0)),
@@ -366,22 +460,31 @@ impl Dashboard {
             {
                 let target = chrono::Local::now().date_naive();
                 let prof = nisaba_engine::astrology::profections::compute_profection(
-                    ipo, angles.ascendant, target,
+                    ipo,
+                    angles.ascendant,
+                    target,
                 );
                 let line = nisaba_engine::astrology::profections::summary_line(&prof);
                 let p_b = theme::palette();
-                let badge_inner = container(
-                    text(line)
-                        .size(theme::text_sm())
-                        .color(Color { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }),
-                )
+                let badge_inner = container(text(line).size(theme::text_sm()).color(Color {
+                    r: 1.0,
+                    g: 1.0,
+                    b: 1.0,
+                    a: 1.0,
+                }))
                 .padding([4, 12])
                 .style(move |_t: &iced::Theme| container::Style {
-                    background: Some(iced::Background::Color(
-                        Color { r: 0.12, g: 0.10, b: 0.08, a: 0.85 },
-                    )),
+                    background: Some(iced::Background::Color(Color {
+                        r: 0.12,
+                        g: 0.10,
+                        b: 0.08,
+                        a: 0.85,
+                    })),
                     border: iced::Border {
-                        color: Color { a: 0.65, ..p_b.gold },
+                        color: Color {
+                            a: 0.65,
+                            ..p_b.gold
+                        },
                         width: 1.0,
                         radius: 12.0.into(),
                     },
@@ -390,20 +493,27 @@ impl Dashboard {
 
                 // v13.0.C1 — explanation text
                 let lord_flavor = match prof.lord_planet {
-                    nisaba_engine::astrology::ephemeris::Planet::Sun =>
-                        "vitality, leadership, public visibility",
-                    nisaba_engine::astrology::ephemeris::Planet::Moon =>
-                        "emotion, public reception, monthly cycles",
-                    nisaba_engine::astrology::ephemeris::Planet::Mercury =>
-                        "communication, contracts, short-term moves",
-                    nisaba_engine::astrology::ephemeris::Planet::Venus =>
-                        "image, partnership, aesthetic value",
-                    nisaba_engine::astrology::ephemeris::Planet::Mars =>
-                        "drive, competition, aggressive expansion",
-                    nisaba_engine::astrology::ephemeris::Planet::Jupiter =>
-                        "expansion, optimism, growth opportunities",
-                    nisaba_engine::astrology::ephemeris::Planet::Saturn =>
-                        "structure, discipline, restriction or maturity",
+                    nisaba_engine::astrology::ephemeris::Planet::Sun => {
+                        "vitality, leadership, public visibility"
+                    }
+                    nisaba_engine::astrology::ephemeris::Planet::Moon => {
+                        "emotion, public reception, monthly cycles"
+                    }
+                    nisaba_engine::astrology::ephemeris::Planet::Mercury => {
+                        "communication, contracts, short-term moves"
+                    }
+                    nisaba_engine::astrology::ephemeris::Planet::Venus => {
+                        "image, partnership, aesthetic value"
+                    }
+                    nisaba_engine::astrology::ephemeris::Planet::Mars => {
+                        "drive, competition, aggressive expansion"
+                    }
+                    nisaba_engine::astrology::ephemeris::Planet::Jupiter => {
+                        "expansion, optimism, growth opportunities"
+                    }
+                    nisaba_engine::astrology::ephemeris::Planet::Saturn => {
+                        "structure, discipline, restriction or maturity"
+                    }
                     _ => "general lifecycle theme",
                 };
                 let house_meaning = match prof.profected_house {
@@ -431,7 +541,12 @@ impl Dashboard {
                      for the duration of this year.",
                     prof.age,
                     prof.profected_house,
-                    match prof.profected_house % 10 { 1 if prof.profected_house != 11 => "st", 2 if prof.profected_house != 12 => "nd", 3 if prof.profected_house != 13 => "rd", _ => "th" },
+                    match prof.profected_house % 10 {
+                        1 if prof.profected_house != 11 => "st",
+                        2 if prof.profected_house != 12 => "nd",
+                        3 if prof.profected_house != 13 => "rd",
+                        _ => "th",
+                    },
                     prof.sign,
                     prof.lord_planet.name(),
                     house_meaning,
@@ -439,11 +554,17 @@ impl Dashboard {
                     prof.lord_planet.name(),
                 );
                 let tip_style = move |_t: &iced::Theme| container::Style {
-                    background: Some(iced::Background::Color(
-                        Color { r: 0.10, g: 0.08, b: 0.06, a: 0.95 },
-                    )),
+                    background: Some(iced::Background::Color(Color {
+                        r: 0.10,
+                        g: 0.08,
+                        b: 0.06,
+                        a: 0.95,
+                    })),
                     border: iced::Border {
-                        color: Color { a: 0.55, ..theme::palette().gold },
+                        color: Color {
+                            a: 0.55,
+                            ..theme::palette().gold
+                        },
                         width: 1.0,
                         radius: 8.0.into(),
                     },
@@ -451,11 +572,12 @@ impl Dashboard {
                 };
                 tooltip(
                     badge_inner,
-                    container(
-                        text(explanation)
-                            .size(theme::text_xs())
-                            .color(Color { r: 0.95, g: 0.90, b: 0.80, a: 1.0 })
-                    )
+                    container(text(explanation).size(theme::text_xs()).color(Color {
+                        r: 0.95,
+                        g: 0.90,
+                        b: 0.80,
+                        a: 1.0,
+                    }))
                     .padding([8, 12])
                     .max_width(420.0)
                     .style(tip_style),
@@ -474,7 +596,9 @@ impl Dashboard {
             // The FillPortion split centered everything; original Shrink+Fill
             // pattern keeps wheel left-anchored and transits flowing right.
             let wheel_col = column![
-                text(format!("{} Birth Chart", self.selected_ticker)).font(font::DISPLAY).size(theme::text_lg()),
+                text(format!("{} Birth Chart", self.selected_ticker))
+                    .font(font::DISPLAY)
+                    .size(theme::text_lg()),
                 year_of_lord_badge,
                 big_three_row,
                 layer_toggles,
@@ -484,14 +608,13 @@ impl Dashboard {
             .spacing(4)
             .align_x(Alignment::Center);
 
-            let transits_col =
-                column![build_transits_section(
-                    &self.astro_aspects,
-                    moon_phase,
-                    moon_deg,
-                    mercury_rx
-                ),]
-                .width(Length::Fill);
+            let transits_col = column![build_transits_section(
+                &self.astro_aspects,
+                moon_phase,
+                moon_deg,
+                mercury_rx
+            ),]
+            .width(Length::Fill);
 
             row![wheel_col, transits_col]
                 .spacing(20)
@@ -508,13 +631,13 @@ impl Dashboard {
                     row![
                         text(&t.transit_desc)
                             .size(theme::text_sm())
-                            .width(Length::Fixed(180.0)),
+                            .width(Length::FillPortion(2)),
                         text(&t.strength)
                             .size(theme::text_xs())
-                            .width(Length::Fixed(120.0)),
+                            .width(Length::FillPortion(1)),
                         text(&t.financial_implication)
                             .size(theme::text_xs())
-                            .width(Length::Fill),
+                            .width(Length::FillPortion(3)),
                     ]
                     .spacing(8)
                     .into()
@@ -527,9 +650,7 @@ impl Dashboard {
                     .color(theme::ZONE_UNFAVORABLE)
                     .into()
             } else {
-                text("Mercury: Direct")
-                    .size(theme::text_xs())
-                    .into()
+                text("Mercury: Direct").size(theme::text_xs()).into()
             };
 
             column![
@@ -541,12 +662,12 @@ impl Dashboard {
                 .spacing(20),
                 text("Key Transits:").size(theme::text_sm()),
                 Column::with_children(key_transit_items).spacing(2),
-                row![
+                column![
                     text(&h.moon_guidance).size(theme::text_xs()),
                     mercury_line,
                     text(format!("Timing: {}", h.timing_window)).size(theme::text_xs()),
                 ]
-                .spacing(12),
+                .spacing(6),
             ]
             .spacing(6)
             .into()
@@ -559,47 +680,53 @@ impl Dashboard {
         // ── Backtest Section ────────────────────────────────
         // v11.5.C6 — explanatory tooltips on threshold inputs
         let backtest_section: Element<'_, Message> = {
-            let config_row = row![
-                super::shared::explain(
-                    text("Buy when astro >").size(theme::text_sm()),
-                    "Astrology Score threshold above which a long position is opened. 65 = favorable; 75 = optimal-only; 50 = aggressive.",
-                ),
-                text_input("65", &self.backtest_buy_input)
-                    .on_input(Message::BacktestBuyInput)
-                    .width(Length::Fixed(50.0))
-                    .size(theme::text_sm()),
-                super::shared::explain(
-                    text("Sell when astro <").size(theme::text_sm()),
-                    "Astrology Score threshold below which the position is closed. 35 = wait for clear weakness; 45 = quicker exit; 25 = hold through neutral.",
-                ),
-                text_input("35", &self.backtest_sell_input)
-                    .on_input(Message::BacktestSellInput)
-                    .width(Length::Fixed(50.0))
-                    .size(theme::text_sm()),
-                // Wave 9.5.6 — TimeWindow picker. Wires `BacktestConfig.time_window`
-                // through user choice. Cycle-aligned modes use the Wave 9.A2 returns
-                // engine to find Saturn / Jupiter return dates per natal chart.
-                pick_list(
-                    BacktestWindowChoice::all(),
-                    Some(self.backtest_window_choice),
-                    Message::SetBacktestWindowChoice,
-                )
-                .text_size(theme::text_sm()),
-                button(text("Run Backtest").size(theme::text_sm())).on_press(Message::RunBacktest),
-            ]
-            .spacing(8)
-            .align_y(Alignment::Center);
+        let mut action_row = row![
+            pick_list(
+                BacktestWindowChoice::all(),
+                Some(self.backtest_window_choice),
+                Message::SetBacktestWindowChoice,
+            )
+            .text_size(theme::text_sm())
+            .width(Length::FillPortion(1)),
+            button(text("Run Backtest").size(theme::text_sm()))
+                .on_press(Message::RunBacktest),
+        ].spacing(12).align_y(Alignment::Center);
+
+        if self.backtest_result.is_some() {
+            action_row = action_row.push(
+                button(text("Clear").size(theme::text_sm()))
+                    .on_press(Message::ClearBacktest)
+            );
+        }
+
+        let config_ui = column![
+            row![
+                column![
+                    super::shared::explain(text("Buy >").size(theme::text_sm()), "Score > 65"),
+                    text_input("65", &self.backtest_buy_input)
+                        .on_input(Message::BacktestBuyInput)
+                        .width(Length::Fill)
+                        .size(theme::text_sm()),
+                ].width(Length::FillPortion(1)).spacing(4),
+                column![
+                    super::shared::explain(text("Sell <").size(theme::text_sm()), "Score < 35"),
+                    text_input("35", &self.backtest_sell_input)
+                        .on_input(Message::BacktestSellInput)
+                        .width(Length::Fill)
+                        .size(theme::text_sm()),
+                ].width(Length::FillPortion(1)).spacing(4),
+            ].spacing(12),
+            action_row,
+        ].spacing(12);
 
             if let Some(ref bt) = self.backtest_result {
-                let clear_btn = button(text("Clear Results").size(theme::text_sm()))
-                    .on_press(Message::ClearBacktest);
-
                 if let Some(ref msg) = bt.insufficient_data {
                     column![
-                        text("Astro Backtest").font(font::DISPLAY).size(theme::text_md()),
-                        config_row,
-                        clear_btn,
-                        rule::horizontal(1),
+                        text("Astro Backtest")
+                            .font(font::DISPLAY)
+                            .size(theme::text_md()),
+                        config_ui,
+                        Space::new().height(Length::Fixed(8.0)),
                         text(msg.as_str())
                             .size(theme::text_base())
                             .color(theme::ZONE_UNFAVORABLE),
@@ -634,8 +761,10 @@ impl Dashboard {
                         .spacing(4),
                         row![
                             text(format!("Trades: {}", bt.num_trades)).size(theme::text_sm()),
-                            text(format!("Win Rate: {:.0}%", bt.win_rate_pct)).size(theme::text_sm()),
-                            text(format!("Max DD: {:.1}%", bt.max_drawdown_pct)).size(theme::text_sm()),
+                            text(format!("Win Rate: {:.0}%", bt.win_rate_pct))
+                                .size(theme::text_sm()),
+                            text(format!("Max DD: {:.1}%", bt.max_drawdown_pct))
+                                .size(theme::text_sm()),
                             text(format!("Final: ${:.0}", bt.final_capital)).size(theme::text_sm()),
                         ]
                         .spacing(12),
@@ -659,37 +788,41 @@ impl Dashboard {
                             } else {
                                 theme::ZONE_MISALIGNED
                             };
-                            let mut items: Vec<Element<Message>> = vec![
-                                text(format!(
-                                    "  {} @ ${:.2}  ->  {} @ ${:.2}  ({:+.1}%)",
-                                    t.buy_date, t.buy_price, t.sell_date, t.sell_price, t.return_pct
-                                ))
-                                .size(theme::text_sm())
-                                .color(color)
-                                .into()
-                            ];
+                            let mut items: Vec<Element<Message>> = vec![text(format!(
+                                "  {} @ ${:.2}  ->  {} @ ${:.2}  ({:+.1}%)",
+                                t.buy_date, t.buy_price, t.sell_date, t.sell_price, t.return_pct
+                            ))
+                            .size(theme::text_sm())
+                            .color(color)
+                            .into()];
                             // v11.0: Show correlated real-world events
                             for ev in &t.events {
                                 items.push(
                                     text(format!("    \u{25AB} {ev}"))
                                         .size(theme::text_xs())
-                                        .into()
+                                        .into(),
                                 );
                             }
                             items
                         })
                         .collect();
 
+                    let equity_chart = Canvas::new(EquityCurve {
+                        portfolio_values: bt.equity_curve.iter().map(|(_, v)| *v).collect(),
+                        spy_values: bt.buy_hold_curve.iter().map(|(_, v)| *v).collect(),
+                    })
+                    .width(Length::Fill)
+                    .height(Length::Fixed(150.0));
+
                     column![
-                        text(format!(
-                            "Backtest: {} ({} days)",
-                            bt.ticker, bt.days_tested
-                        ))
-                        .size(theme::text_md()),
-                        row![config_row, clear_btn].spacing(8).align_y(Alignment::Center),
-                        rule::horizontal(1),
+                        text(format!("Backtest: {} ({} days)", bt.ticker, bt.days_tested))
+                            .size(theme::text_md()),
+                        config_ui,
+                        Space::new().height(Length::Fixed(8.0)),
                         metrics,
-                        rule::horizontal(1),
+                        Space::new().height(Length::Fixed(8.0)),
+                        equity_chart,
+                        Space::new().height(Length::Fixed(8.0)),
                         text("Recent Trades (last 10)").size(theme::text_sm()),
                         Column::with_children(trade_rows).spacing(1),
                     ]
@@ -698,8 +831,10 @@ impl Dashboard {
                 }
             } else {
                 column![
-                    text("Astro Backtest").font(font::DISPLAY).size(theme::text_md()),
-                    config_row,
+                    text("Astro Backtest")
+                        .font(font::DISPLAY)
+                        .size(theme::text_md()),
+                    config_ui,
                     text("Press 'Run Backtest' to test the astro signal for this ticker.")
                         .size(theme::text_sm()),
                 ]
@@ -710,10 +845,9 @@ impl Dashboard {
 
         // ── Strategy Builder ────────────────────────────────
         let strategy_section: Element<'_, Message> = {
-            let buy_logic_btn = button(
-                text(self.strategy.buy_logic.label()).size(theme::text_sm()),
-            )
-            .on_press(Message::StrategyToggleBuyLogic);
+            let buy_logic_btn =
+                button(text(self.strategy.buy_logic.label()).size(theme::text_sm()))
+                    .on_press(Message::StrategyToggleBuyLogic);
 
             let buy_conds: Vec<Element<Message>> = self
                 .strategy
@@ -731,10 +865,9 @@ impl Dashboard {
                 })
                 .collect();
 
-            let sell_logic_btn = button(
-                text(self.strategy.sell_logic.label()).size(theme::text_sm()),
-            )
-            .on_press(Message::StrategyToggleSellLogic);
+            let sell_logic_btn =
+                button(text(self.strategy.sell_logic.label()).size(theme::text_sm()))
+                    .on_press(Message::StrategyToggleSellLogic);
 
             let sell_conds: Vec<Element<Message>> = self
                 .strategy
@@ -752,32 +885,40 @@ impl Dashboard {
                 })
                 .collect();
 
-            let buy_add = row![
-                button(text("+Astro>70").size(theme::text_sm()))
-                    .on_press(Message::StrategyAddBuyCond(Condition::AstroAbove(70.0))),
-                button(text("+RSI<70").size(theme::text_sm()))
-                    .on_press(Message::StrategyAddBuyCond(Condition::RsiBelow(70.0))),
-                button(text("+Astro>80").size(theme::text_sm()))
-                    .on_press(Message::StrategyAddBuyCond(Condition::AstroAbove(80.0))),
-                button(text("+P>SMA50").size(theme::text_sm()))
-                    .on_press(Message::StrategyAddBuyCond(Condition::PriceAboveSma50)),
-            ]
-            .spacing(4);
+            let buy_add = column![
+                row![
+                    button(text("+Astro>70").size(theme::text_sm()))
+                        .on_press(Message::StrategyAddBuyCond(Condition::AstroAbove(70.0))),
+                    button(text("+RSI<70").size(theme::text_sm()))
+                        .on_press(Message::StrategyAddBuyCond(Condition::RsiBelow(70.0))),
+                ].spacing(4),
+                row![
+                    button(text("+Astro>80").size(theme::text_sm()))
+                        .on_press(Message::StrategyAddBuyCond(Condition::AstroAbove(80.0))),
+                    button(text("+P>SMA50").size(theme::text_sm()))
+                        .on_press(Message::StrategyAddBuyCond(Condition::PriceAboveSma50)),
+                ].spacing(4),
+            ].spacing(4);
 
-            let sell_add = row![
-                button(text("+Astro<30").size(theme::text_sm()))
-                    .on_press(Message::StrategyAddSellCond(Condition::AstroBelow(30.0))),
-                button(text("+RSI>80").size(theme::text_sm()))
-                    .on_press(Message::StrategyAddSellCond(Condition::RsiAbove(80.0))),
-                button(text("+Astro<20").size(theme::text_sm()))
-                    .on_press(Message::StrategyAddSellCond(Condition::AstroBelow(20.0))),
-                button(text("+P<SMA50").size(theme::text_sm()))
-                    .on_press(Message::StrategyAddSellCond(Condition::PriceBelowSma50)),
-            ]
-            .spacing(4);
+            let sell_add = column![
+                row![
+                    button(text("+Astro<30").size(theme::text_sm()))
+                        .on_press(Message::StrategyAddSellCond(Condition::AstroBelow(30.0))),
+                    button(text("+RSI>80").size(theme::text_sm()))
+                        .on_press(Message::StrategyAddSellCond(Condition::RsiAbove(80.0))),
+                ].spacing(4),
+                row![
+                    button(text("+Astro<20").size(theme::text_sm()))
+                        .on_press(Message::StrategyAddSellCond(Condition::AstroBelow(20.0))),
+                    button(text("+P<SMA50").size(theme::text_sm()))
+                        .on_press(Message::StrategyAddSellCond(Condition::PriceBelowSma50)),
+                ].spacing(4),
+            ].spacing(4);
 
             let mut strat_col = column![
-                text("Strategy Builder").font(font::DISPLAY).size(theme::text_md()),
+                text("Strategy Builder")
+                    .font(font::DISPLAY)
+                    .size(theme::text_md()),
                 row![text("BUY when").size(theme::text_sm()), buy_logic_btn]
                     .spacing(6)
                     .align_y(Alignment::Center),
@@ -794,7 +935,7 @@ impl Dashboard {
             .spacing(6);
 
             if let Some(ref sr) = self.strategy_result {
-                strat_col = strat_col.push(rule::horizontal(1));
+                strat_col = strat_col.push(Space::new().height(Length::Fixed(8.0)));
                 if let Some(ref msg) = sr.insufficient_data {
                     strat_col = strat_col.push(
                         text(msg.as_str())
@@ -829,20 +970,18 @@ impl Dashboard {
         let calendar_section: Element<'_, Message> = {
             let nav = row![
                 button(text("< Prev").size(theme::text_sm())).on_press(Message::CalendarPrevMonth),
-                text("Astro Calendar").font(font::DISPLAY).size(theme::text_md()),
+                text("Astro Calendar")
+                    .font(font::DISPLAY)
+                    .size(theme::text_md()),
                 button(text("Next >").size(theme::text_sm())).on_press(Message::CalendarNextMonth),
             ]
             .spacing(8)
             .align_y(Alignment::Center);
 
             let legend = row![
-                text("■")
-                    .size(theme::text_sm())
-                    .color(theme::ZONE_OPTIMAL),
+                text("■").size(theme::text_sm()).color(theme::ZONE_OPTIMAL),
                 text("Favorable (>50)").size(theme::text_xs()),
-                text("■")
-                    .size(theme::text_sm())
-                    .color(theme::ZONE_NEUTRAL),
+                text("■").size(theme::text_sm()).color(theme::ZONE_NEUTRAL),
                 text("Neutral (~50)").size(theme::text_xs()),
                 text("■")
                     .size(theme::text_sm())
@@ -859,7 +998,10 @@ impl Dashboard {
             for offset in 0..3 {
                 let mut m = self.calendar_month as i32 + offset;
                 let mut y = self.calendar_year;
-                while m > 12 { m -= 12; y += 1; }
+                while m > 12 {
+                    m -= 12;
+                    y += 1;
+                }
                 grids.push(
                     Canvas::new(AstroCalendar {
                         year: y,
@@ -871,13 +1013,9 @@ impl Dashboard {
                     .into(),
                 );
             }
-            column![
-                nav,
-                Column::with_children(grids).spacing(8),
-                legend,
-            ]
-            .spacing(6)
-            .into()
+            column![nav, Column::with_children(grids).spacing(8), legend,]
+                .spacing(6)
+                .into()
         };
 
         // ── Forecast Timeline (v11.0) ─────────────────────
@@ -889,15 +1027,23 @@ impl Dashboard {
             while i < self.forecast.len() && windows.len() < 6 {
                 let day = &self.forecast[i];
                 if day.score > 60.0 || day.score < 40.0 {
-                    let zone = if day.score > 60.0 { "Favorable" } else { "Unfavorable" };
+                    let zone = if day.score > 60.0 {
+                        "Favorable"
+                    } else {
+                        "Unfavorable"
+                    };
                     let start = day.date;
                     let mut end = start;
                     while i + 1 < self.forecast.len() {
                         let next = &self.forecast[i + 1];
-                        if (day.score > 60.0 && next.score > 60.0) || (day.score < 40.0 && next.score < 40.0) {
+                        if (day.score > 60.0 && next.score > 60.0)
+                            || (day.score < 40.0 && next.score < 40.0)
+                        {
                             end = next.date;
                             i += 1;
-                        } else { break; }
+                        } else {
+                            break;
+                        }
                     }
                     let hint = day.key_aspect.as_deref().unwrap_or("");
                     if start == end {
@@ -912,21 +1058,39 @@ impl Dashboard {
             // "Put these back to red." (My v13.0.B2 was wrong direction —
             // user wants red as visual flag, not orange.) The red here is
             // a *warning* signal that drives the calendar marking too.
-            let window_items: Vec<Element<Message>> = windows.iter().map(|w| {
-                let color = if w.starts_with("Favorable") { theme::ZONE_OPTIMAL } else { theme::ZONE_MISALIGNED };
-                text(format!("  \u{2022} {w}")).size(theme::text_sm()).color(color).into()
-            }).collect();
-            let key_aspects: Vec<Element<Message>> = self.forecast.iter()
+            let window_items: Vec<Element<Message>> = windows
+                .iter()
+                .map(|w| {
+                    let color = if w.starts_with("Favorable") {
+                        theme::ZONE_OPTIMAL
+                    } else {
+                        theme::ZONE_MISALIGNED
+                    };
+                    text(format!("  \u{2022} {w}"))
+                        .size(theme::text_sm())
+                        .color(color)
+                        .into()
+                })
+                .collect();
+            let key_aspects: Vec<Element<Message>> = self
+                .forecast
+                .iter()
                 .take(30)
                 .filter_map(|d| d.key_aspect.as_ref().map(|a| (d.date, a)))
                 .take(5)
-                .map(|(date, aspect)| text(format!("  {date}: {aspect}")).size(theme::text_xs()).into())
+                .map(|(date, aspect)| {
+                    text(format!("  {date}: {aspect}"))
+                        .size(theme::text_xs())
+                        .into()
+                })
                 .collect();
             let mut col = column![
                 text(format!("90-Day Forecast: {}", self.selected_ticker))
-                    .font(font::DISPLAY).size(theme::text_md()),
-                rule::horizontal(1),
-            ].spacing(4);
+                    .font(font::DISPLAY)
+                    .size(theme::text_md()),
+                Space::new().height(Length::Fixed(8.0)),
+            ]
+            .spacing(4);
             if window_items.is_empty() {
                 col = col.push(text("  No strong signals in next 90 days.").size(theme::text_sm()));
             } else {
@@ -940,46 +1104,69 @@ impl Dashboard {
         };
 
         // ── Final assembly ─────────────────────────────────
-        // v11.3 layout: Natal → row![Calendar | Forecast] → Horoscope → Backtest → Strategy
         let calendar_col = column![
-            icon_eyebrow(icons::CALENDAR, "ASTRO CALENDAR"),
-            container(calendar_section).padding([10, 14]),
-        ]
-        .spacing(theme::SPACE_XS)
-        .width(Length::FillPortion(1));
+            editorial_heading("Astro Calendar"),
+            Space::new().height(Length::Fixed(theme::SPACE_SM)),
+            card(calendar_section),
+        ];
 
         let forecast_col = column![
-            icon_eyebrow(icons::GRAPH_UP, "FORECAST"),
-            container(forecast_section).padding([10, 14]),
-        ]
-        .spacing(theme::SPACE_XS)
-        .width(Length::FillPortion(1));
+            editorial_heading("Forecast"),
+            Space::new().height(Length::Fixed(theme::SPACE_SM)),
+            card(forecast_section),
+        ];
 
-        // ── Wave 9.5.3 + 9.5.4 — Lifecycle section (Solar Return +
-        // upcoming returns + progressed Sun). Builds only when IPO + ASC
-        // are both available; otherwise renders a compact placeholder.
         let lifecycle_section: Element<Message> = self.build_lifecycle_section();
 
-        column![
-            icon_eyebrow(icons::GLOBE, "NATAL CHART"),
-            astrology_section,
-            section_rule(),
-            icon_eyebrow(icons::CLOCK, "LIFECYCLE"),
-            container(lifecycle_section).padding([10, 14]),
-            section_rule(),
-            row![calendar_col, forecast_col]
-                .spacing(theme::SPACE_MD)
-                .align_y(Alignment::Start),
-            section_rule(),
-            icon_eyebrow(icons::MOON_STARS, "HOROSCOPE READING"),
-            container(horoscope_section).padding([10, 14]),
-            section_rule(),
-            icon_eyebrow(icons::LIGHTNING, "BACKTEST"),
-            container(backtest_section).padding([10, 14]),
-            section_rule(),
-            container(strategy_section).padding([10, 14]),
+        let row_1 = column![
+            editorial_heading("Natal Chart"),
+            Space::new().height(Length::Fixed(theme::SPACE_SM)),
+            card(astrology_section)
+        ];
+
+        let row_2 = row![
+            column![
+                editorial_heading("Lifecycle"),
+                Space::new().height(Length::Fixed(theme::SPACE_SM)),
+                card(lifecycle_section)
+            ].width(Length::FillPortion(1)),
+            column![
+                editorial_heading("Horoscope Reading"),
+                Space::new().height(Length::Fixed(theme::SPACE_SM)),
+                card(horoscope_section)
+            ].width(Length::FillPortion(1)),
         ]
-        .spacing(theme::SPACE_SM)
+        .spacing(theme::SPACE_XL);
+
+        let row_3 = row![
+            calendar_col.width(Length::FillPortion(1)),
+            forecast_col.width(Length::FillPortion(1))
+        ].spacing(theme::SPACE_XL);
+
+        let row_4 = row![
+            column![
+                editorial_heading("Backtest"),
+                Space::new().height(Length::Fixed(theme::SPACE_SM)),
+                card(backtest_section)
+            ].width(Length::FillPortion(1)),
+            column![
+                editorial_heading("Strategy Builder"),
+                Space::new().height(Length::Fixed(theme::SPACE_SM)),
+                card(strategy_section)
+            ].width(Length::FillPortion(1)),
+        ]
+        .spacing(theme::SPACE_XL);
+
+        column![
+            row_1,
+            section_rule(),
+            row_2,
+            section_rule(),
+            row_3,
+            section_rule(),
+            row_4
+        ]
+        .spacing(theme::SPACE_LG)
         .into()
     }
 
@@ -997,8 +1184,10 @@ impl Dashboard {
         let Some(cache) = self.lifecycle_cache.as_ref() else {
             return text(
                 "Lifecycle data requires natal IPO date + Ascendant. \
-                 Run the scraper to populate company_metadata + natal_angles."
-            ).size(theme::text_sm()).into();
+                 Run the scraper to populate company_metadata + natal_angles.",
+            )
+            .size(theme::text_sm())
+            .into();
         };
 
         // Read pre-built strings from cache.
@@ -1015,21 +1204,26 @@ impl Dashboard {
         // out... has to be resolved." Now reads correctly in both
         // Parchment and Leather themes.
         let line_style = |s: String| -> Element<'_, Message> {
-            text(s).size(theme::text_sm())
+            text(s)
+                .size(theme::text_sm())
                 .color(theme::palette().ink)
                 .into()
         };
         let sub_line_style = |s: String| -> Element<'_, Message> {
-            text(s).size(theme::text_xs())
+            text(s)
+                .size(theme::text_xs())
                 .color(theme::palette().ink_soft)
                 .into()
         };
 
         // Wave 9.6.3 — assemble Solar Return block with cross-aspects list.
         let mut sr_col = column![
-            text("Current Solar Return").size(theme::text_xs()).color(Color { a: 0.65, ..p.gold }),
+            text("Current Solar Return")
+                .size(theme::text_xs())
+                .color(Color { a: 0.65, ..p.gold }),
             line_style(sr_line),
-        ].spacing(2);
+        ]
+        .spacing(2);
         for line in sr_aspect_lines {
             sr_col = sr_col.push(sub_line_style(line));
         }
@@ -1037,12 +1231,16 @@ impl Dashboard {
         column![
             sr_col,
             iced::widget::Space::new().height(Length::Fixed(6.0)),
-            text("Upcoming returns").size(theme::text_xs()).color(Color { a: 0.65, ..p.gold }),
+            text("Upcoming returns")
+                .size(theme::text_xs())
+                .color(Color { a: 0.65, ..p.gold }),
             line_style(saturn_line),
             line_style(jupiter_line),
             line_style(mars_line),
             iced::widget::Space::new().height(Length::Fixed(6.0)),
-            text("Progressed Sun").size(theme::text_xs()).color(Color { a: 0.65, ..p.gold }),
+            text("Progressed Sun")
+                .size(theme::text_xs())
+                .color(Color { a: 0.65, ..p.gold }),
             line_style(prog_line),
         ]
         .spacing(2)

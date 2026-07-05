@@ -1,4 +1,7 @@
-use iced::widget::{button, canvas::Canvas, column, container, mouse_area, row, rule, scrollable, text, tooltip, Column, Space};
+use iced::widget::{
+    button, canvas::Canvas, column, container, mouse_area, row, rule, scrollable, text, tooltip,
+    Column, Space,
+};
 use iced::{Alignment, Color, Element, Length};
 
 use crate::font;
@@ -11,19 +14,41 @@ use crate::theme;
 // Reusable layout components
 // ---------------------------------------------------------------------------
 
-/// Wrap content in a card panel — warm surface with subtle rule border.
+/// Wrap content in a clean Bento box card.
 pub fn card<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
     container(content)
-        .padding(theme::SPACE_MD as u16)
+        .padding(theme::SPACE_LG as u16)
         .width(Length::Fill)
         .style(|_theme: &iced::Theme| {
             let p = theme::palette();
+            // In a light theme, we want boxes to be white, with a subtle border.
+            // If it's a dark theme, slightly lighter surface.
+            let is_dark = p.bg.r < 0.5;
+            let bg_color = if is_dark {
+                Color {
+                    r: 1.0,
+                    g: 1.0,
+                    b: 1.0,
+                    a: 0.02,
+                }
+            } else {
+                Color::WHITE // Force clean white on light background
+            };
             container::Style {
-                background: Some(iced::Background::Color(p.surface)),
+                background: Some(iced::Background::Color(bg_color)),
                 border: iced::Border {
-                    color: p.rule,
+                    color: Color { a: 0.08, ..p.rule },
                     width: 1.0,
-                    radius: theme::RADIUS_CARD.into(),
+                    radius: 12.0.into(),
+                },
+                shadow: iced::Shadow {
+                    color: Color {
+                        a: if is_dark { 0.2 } else { 0.03 },
+                        ..Color::BLACK
+                    },
+                    offset: iced::Vector::new(0.0, 2.0),
+                    blur_radius: 8.0,
+                    ..Default::default()
                 },
                 ..Default::default()
             }
@@ -34,8 +59,12 @@ pub fn card<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message
 /// Section heading with icon + Fraunces display title.
 pub fn section_heading<'a>(icon_char: char, title: &str) -> Element<'a, Message> {
     row![
-        text(icon_char.to_string()).font(icons::PHOSPHOR).size(theme::text_md()),
-        text(title.to_string()).font(font::DISPLAY).size(theme::text_md()),
+        text(icon_char.to_string())
+            .font(icons::PHOSPHOR)
+            .size(theme::text_md()),
+        text(title.to_string())
+            .font(font::DISPLAY)
+            .size(theme::text_2xl()),
     ]
     .spacing(8)
     .align_y(Alignment::Center)
@@ -49,11 +78,14 @@ pub fn titled_card<'a>(
     title: &str,
     content: impl Into<Element<'a, Message>>,
 ) -> Element<'a, Message> {
-    card(column![
-        section_heading(icon_char, title),
-        rule::horizontal(1),
-        content.into(),
-    ].spacing(6))
+    card(
+        column![
+            section_heading(icon_char, title),
+            rule::horizontal(1),
+            content.into(),
+        ]
+        .spacing(6),
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -69,27 +101,34 @@ pub fn max_container<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a
         .into()
 }
 
-/// Eyebrow label — uppercase, small, accent-colored section categorizer.
-/// BH redesign: italic uppercase 0.78rem with letter-spacing. Iced has no
-/// letter-spacing, so we use uppercase + bold weight + gold color.
+/// Eyebrow label — clean, small, uppercase categorizer.
 pub fn eyebrow<'a>(label: &str) -> Element<'a, Message> {
     text(label.to_uppercase())
         .font(font::INTER_BOLD)
         .size(theme::text_xs())
-        .color(theme::palette().gold)
+        .color(Color {
+            a: 0.6,
+            ..theme::palette().ink
+        }) // subtle gray instead of gold
         .into()
 }
 
-/// Eyebrow with a leading Phosphor icon (v11.3).
-pub fn icon_eyebrow<'a>(icon_char: char, label: &str) -> Element<'a, Message> {
-    let gold = theme::palette().gold;
-    row![
-        text(icon_char.to_string()).font(icons::PHOSPHOR).size(theme::text_xs()).color(gold),
-        eyebrow(label),
-    ]
-    .spacing(4)
-    .align_y(Alignment::Center)
-    .into()
+/// Editorial heading — Fraunces display text for major section breaks.
+pub fn editorial_heading<'a>(title: &str) -> Element<'a, Message> {
+    text(title.to_string())
+        .font(font::DISPLAY)
+        .size(theme::text_2xl())
+        .color(theme::palette().ink)
+        .into()
+}
+
+/// Editorial sub-heading — slightly smaller Fraunces display text.
+pub fn editorial_subheading<'a>(title: &str) -> Element<'a, Message> {
+    text(title.to_string())
+        .font(font::DISPLAY)
+        .size(theme::text_lg())
+        .color(theme::palette().ink)
+        .into()
 }
 
 /// Section divider — horizontal rule with vertical breathing room.
@@ -114,7 +153,11 @@ pub fn tip_style(_t: &iced::Theme) -> container::Style {
     let p = theme::palette();
     container::Style {
         background: Some(iced::Background::Color(p.surface)),
-        border: iced::Border { color: p.gold, width: 1.0, radius: 3.0.into() },
+        border: iced::Border {
+            color: p.gold,
+            width: 1.0,
+            radius: 3.0.into(),
+        },
         ..Default::default()
     }
 }
@@ -161,12 +204,9 @@ pub fn label_with_explanation<'a>(label: &str, explanation: &str) -> Element<'a,
         .size(theme::text_xs())
         .color(Color { a: 0.7, ..p.gold });
     explain(
-        row![
-            text(label.to_string()).size(theme::text_sm()),
-            icon,
-        ]
-        .spacing(4)
-        .align_y(Alignment::Center),
+        row![text(label.to_string()).size(theme::text_sm()), icon,]
+            .spacing(4)
+            .align_y(Alignment::Center),
         explanation,
     )
 }
@@ -204,9 +244,7 @@ pub fn link_button<'a>(label: &str, url: String) -> Element<'a, Message> {
     .style(|_theme: &iced::Theme, status: button::Status| {
         let p = theme::palette();
         let text_color = match status {
-            button::Status::Hovered | button::Status::Pressed => {
-                Color { a: 1.0, ..p.gold }
-            }
+            button::Status::Hovered | button::Status::Pressed => Color { a: 1.0, ..p.gold },
             _ => Color { a: 0.85, ..p.gold },
         };
         button::Style {
@@ -234,7 +272,12 @@ pub fn gutter_scroll<'a>(
     scrollable(
         container(content)
             .width(Length::Fill)
-            .padding(iced::Padding { top: 0.0, right: 20.0, bottom: 0.0, left: 0.0 })
+            .padding(iced::Padding {
+                top: 0.0,
+                right: 20.0,
+                bottom: 0.0,
+                left: 0.0,
+            }),
     )
     .height(Length::Fixed(height))
     .style(gold_scrollbar_style)
@@ -243,16 +286,25 @@ pub fn gutter_scroll<'a>(
 
 /// Gold-themed scrollbar style matching the main page scrollbar.
 /// Apply via `.style(gold_scrollbar_style)` on any `scrollable()`.
-pub fn gold_scrollbar_style(_theme: &iced::Theme, _status: scrollable::Status) -> scrollable::Style {
+pub fn gold_scrollbar_style(
+    _theme: &iced::Theme,
+    _status: scrollable::Status,
+) -> scrollable::Style {
     let p = theme::palette();
     scrollable::Style {
         container: container::Style::default(),
         vertical_rail: scrollable::Rail {
-            background: Some(iced::Background::Color(Color { a: 0.08, ..p.surface })),
+            background: Some(iced::Background::Color(Color {
+                a: 0.08,
+                ..p.surface
+            })),
             border: iced::Border::default(),
             scroller: scrollable::Scroller {
                 background: iced::Background::Color(Color { a: 0.35, ..p.gold }),
-                border: iced::Border { radius: 3.0.into(), ..Default::default() },
+                border: iced::Border {
+                    radius: 3.0.into(),
+                    ..Default::default()
+                },
             },
         },
         horizontal_rail: scrollable::Rail {
@@ -260,7 +312,10 @@ pub fn gold_scrollbar_style(_theme: &iced::Theme, _status: scrollable::Status) -
             border: iced::Border::default(),
             scroller: scrollable::Scroller {
                 background: iced::Background::Color(Color { a: 0.25, ..p.gold }),
-                border: iced::Border { radius: 3.0.into(), ..Default::default() },
+                border: iced::Border {
+                    radius: 3.0.into(),
+                    ..Default::default()
+                },
             },
         },
         gap: None,
@@ -298,7 +353,6 @@ pub fn book_page_container<'a>(content: impl Into<Element<'a, Message>>) -> Elem
         })
         .into()
 }
-
 
 // ---------------------------------------------------------------------------
 // Gauge + macro helpers
@@ -347,7 +401,8 @@ impl Dashboard {
             }
         };
         let has_value = |id: &str| -> bool {
-            macro_data.iter()
+            macro_data
+                .iter()
                 .find(|m| m.series_id == id)
                 .and_then(|m| m.value.as_ref())
                 .is_some()

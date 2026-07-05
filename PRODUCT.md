@@ -22,6 +22,8 @@ A financial intelligence platform that treats astrology as serious, quantifiable
 
 The thesis: astrology and finance have always been intertwined (JP Morgan, Coco Chanel, W.D. Gann). This product makes that connection explicit, data-driven, and accessible to everyone from the curious beginner to the professional trader.
 
+*AI Engineering Note: The underlying infrastructure, CI/CD pipelines, containerization, data scraping pipelines, and UI refinements were engineered and overseen by Google Antigravity acting as the principal autonomous AI developer.*
+
 Success looks like: a user who came for their horoscope stays to learn DCF analysis. A professional trader who scoffed at astrology starts checking transit aspects before earnings season.
 
 ## Brand Personality

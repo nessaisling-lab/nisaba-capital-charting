@@ -66,12 +66,10 @@ struct PositionEval {
 /// priority price fetching, sentiment, Finnhub, and other targeted data.
 pub async fn collect_priority_tickers(pool: &sqlx::PgPool) -> Vec<String> {
     // 1. Open positions
-    let held: Vec<String> = sqlx::query_scalar(
-        "SELECT ticker FROM paper_portfolio",
-    )
-    .fetch_all(pool)
-    .await
-    .unwrap_or_default();
+    let held: Vec<String> = sqlx::query_scalar("SELECT ticker FROM paper_portfolio")
+        .fetch_all(pool)
+        .await
+        .unwrap_or_default();
 
     // 2. Top Lagrange candidates (not already held)
     let candidates: Vec<String> = sqlx::query_scalar(
@@ -107,35 +105,36 @@ pub async fn run_simulation(pool: Arc<sqlx::PgPool>) {
     println!("5.1 Checking paper account...");
 
     // ---- Load or auto-initialize account ----
-    let account = match sqlx::query_as::<_, (i32, rust_decimal::Decimal, Option<chrono::NaiveDate>)>(
-        "SELECT id, cash_balance, last_sim_date FROM paper_account LIMIT 1",
-    )
-    .fetch_optional(pool.as_ref())
-    .await
-    {
-        Ok(Some(row)) => row,
-        Ok(None) => {
-            println!("[Paper] No account found. Auto-initializing with $100,000...");
-            match sqlx::query_as::<_, (i32, rust_decimal::Decimal, Option<chrono::NaiveDate>)>(
-                "INSERT INTO paper_account (initial_capital, cash_balance) \
+    let account =
+        match sqlx::query_as::<_, (i32, rust_decimal::Decimal, Option<chrono::NaiveDate>)>(
+            "SELECT id, cash_balance, last_sim_date FROM paper_account LIMIT 1",
+        )
+        .fetch_optional(pool.as_ref())
+        .await
+        {
+            Ok(Some(row)) => row,
+            Ok(None) => {
+                println!("[Paper] No account found. Auto-initializing with $100,000...");
+                match sqlx::query_as::<_, (i32, rust_decimal::Decimal, Option<chrono::NaiveDate>)>(
+                    "INSERT INTO paper_account (initial_capital, cash_balance) \
                  VALUES (100000, 100000) \
                  RETURNING id, cash_balance, last_sim_date",
-            )
-            .fetch_one(pool.as_ref())
-            .await
-            {
-                Ok(row) => row,
-                Err(e) => {
-                    eprintln!("[Paper] Failed to initialize account: {e}");
-                    return;
+                )
+                .fetch_one(pool.as_ref())
+                .await
+                {
+                    Ok(row) => row,
+                    Err(e) => {
+                        eprintln!("[Paper] Failed to initialize account: {e}");
+                        return;
+                    }
                 }
             }
-        }
-        Err(e) => {
-            eprintln!("[Paper] DB error loading account: {e}");
-            return;
-        }
-    };
+            Err(e) => {
+                eprintln!("[Paper] DB error loading account: {e}");
+                return;
+            }
+        };
 
     let (account_id, cash_balance, last_sim_date) = account;
     let cash: f64 = cash_balance.to_string().parse().unwrap_or(0.0);
@@ -143,14 +142,12 @@ pub async fn run_simulation(pool: Arc<sqlx::PgPool>) {
     // ---- Idempotency guard: skip if already simulated today ----
     let today = chrono::Utc::now().date_naive();
     // Use the most recent trading day (the date of the latest price data)
-    let sim_date: chrono::NaiveDate = sqlx::query_scalar(
-        "SELECT MAX(date) FROM price_data",
-    )
-    .fetch_optional(pool.as_ref())
-    .await
-    .ok()
-    .flatten()
-    .unwrap_or(today);
+    let sim_date: chrono::NaiveDate = sqlx::query_scalar("SELECT MAX(date) FROM price_data")
+        .fetch_optional(pool.as_ref())
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or(today);
 
     if last_sim_date == Some(sim_date) {
         println!("[Paper] Already simulated for {sim_date}. Skipping (idempotency guard).");
@@ -192,18 +189,27 @@ pub async fn run_simulation(pool: Arc<sqlx::PgPool>) {
             Some(pe) => {
                 let price = pe.latest_close.unwrap_or(*entry_price);
                 let score_f32 = pe.latest_score.map(|s| s as f32);
-                let should_sell = pe.latest_score.map(|s| s <= SELL_THRESHOLD).unwrap_or(false);
-                let is_zombie = pe.days_since_score.map(|d| d >= STALE_DAYS_LIMIT).unwrap_or(false);
+                let should_sell = pe
+                    .latest_score
+                    .map(|s| s <= SELL_THRESHOLD)
+                    .unwrap_or(false);
+                let is_zombie = pe
+                    .days_since_score
+                    .map(|d| d >= STALE_DAYS_LIMIT)
+                    .unwrap_or(false);
 
                 // Hard stop-loss: price dropped too far from entry
                 let hard_stop_price = entry_price * (1.0 - HARD_STOP_PCT);
                 let hard_stop_hit = price < hard_stop_price;
 
                 // Trailing stop: price dropped too far from peak
-                let trailing_stop_hit = pe.peak_close.map(|peak| {
-                    let trail_price = peak * (1.0 - TRAILING_STOP_PCT);
-                    price < trail_price
-                }).unwrap_or(false);
+                let trailing_stop_hit = pe
+                    .peak_close
+                    .map(|peak| {
+                        let trail_price = peak * (1.0 - TRAILING_STOP_PCT);
+                        price < trail_price
+                    })
+                    .unwrap_or(false);
 
                 if hard_stop_hit {
                     let loss_pct = (price - entry_price) / entry_price * 100.0;
@@ -212,10 +218,15 @@ pub async fn run_simulation(pool: Arc<sqlx::PgPool>) {
                 } else if trailing_stop_hit {
                     let peak = pe.peak_close.unwrap_or(*entry_price);
                     let drop_pct = (price - peak) / peak * 100.0;
-                    println!("  SELL {ticker}: TRAILING STOP hit ({drop_pct:+.1}% from peak ${peak:.2})");
+                    println!(
+                        "  SELL {ticker}: TRAILING STOP hit ({drop_pct:+.1}% from peak ${peak:.2})"
+                    );
                     sells.push((ticker.clone(), *shares, price, score_f32));
                 } else if should_sell {
-                    println!("  SELL {ticker}: score {:.1} <= {SELL_THRESHOLD} (threshold)", pe.latest_score.unwrap_or(0.0));
+                    println!(
+                        "  SELL {ticker}: score {:.1} <= {SELL_THRESHOLD} (threshold)",
+                        pe.latest_score.unwrap_or(0.0)
+                    );
                     sells.push((ticker.clone(), *shares, price, score_f32));
                 } else if is_zombie {
                     let days = pe.days_since_score.unwrap_or(0);
@@ -237,7 +248,8 @@ pub async fn run_simulation(pool: Arc<sqlx::PgPool>) {
         let proceeds = shares * price;
         updated_cash += proceeds;
 
-        if let Err(e) = execute_sell(pool.as_ref(), ticker, *shares, *price, *score, sim_date).await {
+        if let Err(e) = execute_sell(pool.as_ref(), ticker, *shares, *price, *score, sim_date).await
+        {
             eprintln!("[Paper] Failed to execute SELL {ticker}: {e}");
             continue;
         }
@@ -252,7 +264,10 @@ pub async fn run_simulation(pool: Arc<sqlx::PgPool>) {
         println!("[Paper] Max positions ({MAX_POSITIONS}) reached. No new buys.");
     } else {
         let candidates = find_candidates(pool.as_ref(), BUY_THRESHOLD).await;
-        let to_buy = candidates.into_iter().take(open_slots.min(MAX_CANDIDATES)).collect::<Vec<_>>();
+        let to_buy = candidates
+            .into_iter()
+            .take(open_slots.min(MAX_CANDIDATES))
+            .collect::<Vec<_>>();
 
         if to_buy.is_empty() {
             println!("[Paper] No qualifying candidates (Lagrange > {BUY_THRESHOLD}).");
@@ -262,7 +277,10 @@ pub async fn run_simulation(pool: Arc<sqlx::PgPool>) {
 
             for candidate in &to_buy {
                 if allocation_per < 1.0 {
-                    println!("[Paper] Insufficient cash for position in {}. Skipping.", candidate.ticker);
+                    println!(
+                        "[Paper] Insufficient cash for position in {}. Skipping.",
+                        candidate.ticker
+                    );
                     continue;
                 }
 
@@ -275,16 +293,24 @@ pub async fn run_simulation(pool: Arc<sqlx::PgPool>) {
                 }
 
                 if let Err(e) = execute_buy(
-                    pool.as_ref(), &candidate.ticker, shares, candidate.close,
-                    candidate.score as f32, sim_date,
-                ).await {
+                    pool.as_ref(),
+                    &candidate.ticker,
+                    shares,
+                    candidate.close,
+                    candidate.score as f32,
+                    sim_date,
+                )
+                .await
+                {
                     eprintln!("[Paper] Failed to execute BUY {}: {e}", candidate.ticker);
                     continue;
                 }
 
                 updated_cash -= cost;
-                println!("  BUY {}: {shares:.2} shares @ ${:.2} (score: {:.1})",
-                    candidate.ticker, candidate.close, candidate.score);
+                println!(
+                    "  BUY {}: {shares:.2} shares @ ${:.2} (score: {:.1})",
+                    candidate.ticker, candidate.close, candidate.score
+                );
             }
         }
     }
@@ -293,17 +319,16 @@ pub async fn run_simulation(pool: Arc<sqlx::PgPool>) {
     updated_cash = rebalance_positions(pool.as_ref(), updated_cash, sim_date).await;
 
     // ---- Update account cash + sim date ----
-    let cash_decimal = rust_decimal::Decimal::from_f64_retain(updated_cash)
-        .unwrap_or(rust_decimal::Decimal::ZERO);
+    let cash_decimal =
+        rust_decimal::Decimal::from_f64_retain(updated_cash).unwrap_or(rust_decimal::Decimal::ZERO);
 
-    if let Err(e) = sqlx::query(
-        "UPDATE paper_account SET cash_balance = $1, last_sim_date = $2 WHERE id = $3",
-    )
-    .bind(cash_decimal)
-    .bind(sim_date)
-    .bind(account_id)
-    .execute(pool.as_ref())
-    .await
+    if let Err(e) =
+        sqlx::query("UPDATE paper_account SET cash_balance = $1, last_sim_date = $2 WHERE id = $3")
+            .bind(cash_decimal)
+            .bind(sim_date)
+            .bind(account_id)
+            .execute(pool.as_ref())
+            .await
     {
         eprintln!("[Paper] Failed to update account: {e}");
     }
@@ -315,11 +340,22 @@ pub async fn run_simulation(pool: Arc<sqlx::PgPool>) {
         .unwrap_or(0);
 
     println!("[Paper] Simulation complete for {sim_date}.");
-    println!("[Paper] Sells: {}, Buys: {}", sells.len(),
-        positions.len() - sells.len() + final_positions as usize - current_position_count);
+    println!(
+        "[Paper] Sells: {}, Buys: {}",
+        sells.len(),
+        positions.len() - sells.len() + final_positions as usize - current_position_count
+    );
     println!("[Paper] Positions: {final_positions}, Cash: ${updated_cash:.2}");
 
-    crate::log_fetch(pool.as_ref(), "paper_engine", None, "simulation", "ok", None).await;
+    crate::log_fetch(
+        pool.as_ref(),
+        "paper_engine",
+        None,
+        "simulation",
+        "ok",
+        None,
+    )
+    .await;
 }
 
 /// Evaluate a single position: get its latest score, price, staleness, and peak price.
@@ -376,10 +412,7 @@ async fn evaluate_position(
 
 /// Find buy candidates: tickers with Lagrange > threshold, not already held,
 /// ordered by score descending.
-async fn find_candidates(
-    pool: &sqlx::PgPool,
-    threshold: f64,
-) -> Vec<Candidate> {
+async fn find_candidates(pool: &sqlx::PgPool, threshold: f64) -> Vec<Candidate> {
     // Build the held-ticker exclusion list for the query
     // Uses a subquery approach to avoid dynamic SQL
     let rows: Vec<(String, f64, f64)> = sqlx::query_as(
@@ -406,7 +439,11 @@ async fn find_candidates(
     .unwrap_or_default();
 
     rows.into_iter()
-        .map(|(ticker, score, close)| Candidate { ticker, score, close })
+        .map(|(ticker, score, close)| Candidate {
+            ticker,
+            score,
+            close,
+        })
         .collect()
 }
 
@@ -495,11 +532,7 @@ async fn execute_sell(
 /// After signal-driven buys/sells, check if any position's market value exceeds
 /// the equal-weight target by more than REBALANCE_DRIFT. If so, trim it back to
 /// target by selling the excess shares. Returns updated cash balance.
-async fn rebalance_positions(
-    pool: &sqlx::PgPool,
-    mut cash: f64,
-    sim_date: NaiveDate,
-) -> f64 {
+async fn rebalance_positions(pool: &sqlx::PgPool, mut cash: f64, sim_date: NaiveDate) -> f64 {
     // Load all current positions with their latest prices
     let positions: Vec<(String, f64, f64)> = sqlx::query_as(
         "SELECT pp.ticker, pp.shares::FLOAT8, \
@@ -520,7 +553,10 @@ async fn rebalance_positions(
     }
 
     // Total portfolio value (positions + cash)
-    let positions_value: f64 = positions.iter().map(|(_, shares, price)| shares * price).sum();
+    let positions_value: f64 = positions
+        .iter()
+        .map(|(_, shares, price)| shares * price)
+        .sum();
     let total_value = positions_value + cash;
     let target_per_position = total_value / n as f64;
     let drift_ceiling = target_per_position * (1.0 + REBALANCE_DRIFT);
@@ -542,16 +578,14 @@ async fn rebalance_positions(
             let proceeds = excess_shares * price;
 
             // Partial sell: reduce position shares (not full delete)
-            let new_shares = rust_decimal::Decimal::from_f64_retain(target_shares)
-                .unwrap_or_default();
+            let new_shares =
+                rust_decimal::Decimal::from_f64_retain(target_shares).unwrap_or_default();
 
-            if let Err(e) = sqlx::query(
-                "UPDATE paper_portfolio SET shares = $1 WHERE ticker = $2",
-            )
-            .bind(new_shares)
-            .bind(ticker)
-            .execute(pool)
-            .await
+            if let Err(e) = sqlx::query("UPDATE paper_portfolio SET shares = $1 WHERE ticker = $2")
+                .bind(new_shares)
+                .bind(ticker)
+                .execute(pool)
+                .await
             {
                 eprintln!("[Paper] Rebalance failed for {ticker}: {e}");
                 continue;
@@ -632,15 +666,14 @@ fn is_nyse_holiday(date: NaiveDate) -> bool {
 
     let mut holidays = vec![
         // Fixed holidays (with observed-date shifting)
-        observed(1, 1),      // New Year's Day
-        observed(7, 4),      // Independence Day
-        observed(12, 25),    // Christmas Day
-
+        observed(1, 1),   // New Year's Day
+        observed(7, 4),   // Independence Day
+        observed(12, 25), // Christmas Day
         // Floating holidays
-        nth_weekday(1, Weekday::Mon, 3),  // MLK Day: 3rd Monday of January
-        nth_weekday(2, Weekday::Mon, 3),  // Presidents' Day: 3rd Monday of February
-        last_monday(5),                    // Memorial Day: last Monday of May
-        nth_weekday(9, Weekday::Mon, 1),  // Labor Day: 1st Monday of September
+        nth_weekday(1, Weekday::Mon, 3), // MLK Day: 3rd Monday of January
+        nth_weekday(2, Weekday::Mon, 3), // Presidents' Day: 3rd Monday of February
+        last_monday(5),                  // Memorial Day: last Monday of May
+        nth_weekday(9, Weekday::Mon, 1), // Labor Day: 1st Monday of September
         nth_weekday(11, Weekday::Thu, 4), // Thanksgiving: 4th Thursday of November
     ];
 
@@ -659,13 +692,13 @@ mod tests {
     #[test]
     fn test_known_holidays_2025() {
         let holidays = [
-            NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),   // New Year's
-            NaiveDate::from_ymd_opt(2025, 1, 20).unwrap(),  // MLK Day
-            NaiveDate::from_ymd_opt(2025, 2, 17).unwrap(),  // Presidents' Day
-            NaiveDate::from_ymd_opt(2025, 5, 26).unwrap(),  // Memorial Day
-            NaiveDate::from_ymd_opt(2025, 6, 19).unwrap(),  // Juneteenth (Thursday)
-            NaiveDate::from_ymd_opt(2025, 7, 4).unwrap(),   // Independence Day (Friday)
-            NaiveDate::from_ymd_opt(2025, 9, 1).unwrap(),   // Labor Day
+            NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(), // New Year's
+            NaiveDate::from_ymd_opt(2025, 1, 20).unwrap(), // MLK Day
+            NaiveDate::from_ymd_opt(2025, 2, 17).unwrap(), // Presidents' Day
+            NaiveDate::from_ymd_opt(2025, 5, 26).unwrap(), // Memorial Day
+            NaiveDate::from_ymd_opt(2025, 6, 19).unwrap(), // Juneteenth (Thursday)
+            NaiveDate::from_ymd_opt(2025, 7, 4).unwrap(), // Independence Day (Friday)
+            NaiveDate::from_ymd_opt(2025, 9, 1).unwrap(), // Labor Day
             NaiveDate::from_ymd_opt(2025, 11, 27).unwrap(), // Thanksgiving
             NaiveDate::from_ymd_opt(2025, 12, 25).unwrap(), // Christmas (Thursday)
         ];
@@ -684,7 +717,10 @@ mod tests {
     fn test_observed_sunday_holiday() {
         // 2021-07-04 is Sunday -> observed Monday 07-05
         let observed = NaiveDate::from_ymd_opt(2021, 7, 5).unwrap();
-        assert!(is_nyse_holiday(observed), "July 4 2021 (Sun) observed on Monday 07-05");
+        assert!(
+            is_nyse_holiday(observed),
+            "July 4 2021 (Sun) observed on Monday 07-05"
+        );
     }
 
     #[test]

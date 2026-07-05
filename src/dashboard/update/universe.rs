@@ -9,9 +9,8 @@ use std::sync::Arc;
 use nisaba_engine::models::LagrangeAlert;
 
 use crate::db::{
-    add_to_watchlist, create_watchlist, delete_watchlist, dismiss_alert,
-    fetch_watchlist_tickers, mark_alert_read, mark_all_alerts_read,
-    remove_from_watchlist,
+    add_to_watchlist, create_watchlist, delete_watchlist, dismiss_alert, fetch_watchlist_tickers,
+    mark_alert_read, mark_all_alerts_read, remove_from_watchlist,
 };
 use crate::state::{Dashboard, Message};
 
@@ -26,11 +25,20 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
             Some(Task::none())
         }
         Message::UniverseLoaded(Err(_)) => Some(Task::none()),
-        Message::UniverseCountLoaded(Ok(n)) => { state.universe_total = n; Some(Task::none()) }
+        Message::UniverseCountLoaded(Ok(n)) => {
+            state.universe_total = n;
+            Some(Task::none())
+        }
         Message::UniverseCountLoaded(Err(_)) => Some(Task::none()),
-        Message::UniverseSectorsLoaded(Ok(s)) => { state.universe_sectors = s; Some(Task::none()) }
+        Message::UniverseSectorsLoaded(Ok(s)) => {
+            state.universe_sectors = s;
+            Some(Task::none())
+        }
         Message::UniverseSectorsLoaded(Err(_)) => Some(Task::none()),
-        Message::SectorSummariesLoaded(Ok(s)) => { state.sector_summaries = s; Some(Task::none()) }
+        Message::SectorSummariesLoaded(Ok(s)) => {
+            state.sector_summaries = s;
+            Some(Task::none())
+        }
         Message::SectorSummariesLoaded(Err(_)) => Some(Task::none()),
 
         Message::UniverseFilterZone(zone) => {
@@ -204,7 +212,10 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
                 Some(Task::none())
             }
         }
-        Message::NewWatchlistNameInput(s) => { state.new_watchlist_name = s; Some(Task::none()) }
+        Message::NewWatchlistNameInput(s) => {
+            state.new_watchlist_name = s;
+            Some(Task::none())
+        }
         Message::CreateWatchlist => {
             let name = state.new_watchlist_name.trim().to_string();
             if name.is_empty() {

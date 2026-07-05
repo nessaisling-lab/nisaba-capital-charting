@@ -30,8 +30,8 @@ impl Condition {
         &[
             ("Astro >", |v| Condition::AstroAbove(v)),
             ("Astro <", |v| Condition::AstroBelow(v)),
-            ("RSI >",   |v| Condition::RsiAbove(v as f32)),
-            ("RSI <",   |v| Condition::RsiBelow(v as f32)),
+            ("RSI >", |v| Condition::RsiAbove(v as f32)),
+            ("RSI <", |v| Condition::RsiBelow(v as f32)),
         ]
     }
 
@@ -39,9 +39,9 @@ impl Condition {
         match self {
             Self::AstroAbove(v) => format!("Astro > {v:.0}"),
             Self::AstroBelow(v) => format!("Astro < {v:.0}"),
-            Self::RsiAbove(v)   => format!("RSI > {v:.0}"),
-            Self::RsiBelow(v)   => format!("RSI < {v:.0}"),
-            Self::MacdCrossUp   => "MACD Cross Up".to_string(),
+            Self::RsiAbove(v) => format!("RSI > {v:.0}"),
+            Self::RsiBelow(v) => format!("RSI < {v:.0}"),
+            Self::MacdCrossUp => "MACD Cross Up".to_string(),
             Self::MacdCrossDown => "MACD Cross Down".to_string(),
             Self::PriceAboveSma50 => "Price > SMA50".to_string(),
             Self::PriceBelowSma50 => "Price < SMA50".to_string(),
@@ -127,26 +127,30 @@ impl Strategy {
 
     fn check(cond: &Condition, day: &DaySnapshot) -> bool {
         match cond {
-            Condition::AstroAbove(threshold) => day.astro_score.map(|s| s >= *threshold).unwrap_or(false),
-            Condition::AstroBelow(threshold) => day.astro_score.map(|s| s <= *threshold).unwrap_or(false),
+            Condition::AstroAbove(threshold) => {
+                day.astro_score.map(|s| s >= *threshold).unwrap_or(false)
+            }
+            Condition::AstroBelow(threshold) => {
+                day.astro_score.map(|s| s <= *threshold).unwrap_or(false)
+            }
             Condition::RsiAbove(threshold) => day.rsi.map(|r| r >= *threshold).unwrap_or(false),
             Condition::RsiBelow(threshold) => day.rsi.map(|r| r <= *threshold).unwrap_or(false),
-            Condition::MacdCrossUp => {
-                match (day.macd, day.macd_prev) {
-                    (Some(curr), Some(prev)) => prev < 0.0 && curr >= 0.0,
-                    _ => false,
-                }
-            }
-            Condition::MacdCrossDown => {
-                match (day.macd, day.macd_prev) {
-                    (Some(curr), Some(prev)) => prev >= 0.0 && curr < 0.0,
-                    _ => false,
-                }
-            }
+            Condition::MacdCrossUp => match (day.macd, day.macd_prev) {
+                (Some(curr), Some(prev)) => prev < 0.0 && curr >= 0.0,
+                _ => false,
+            },
+            Condition::MacdCrossDown => match (day.macd, day.macd_prev) {
+                (Some(curr), Some(prev)) => prev >= 0.0 && curr < 0.0,
+                _ => false,
+            },
             Condition::PriceAboveSma50 => day.sma50.map(|s| day.close > s as f64).unwrap_or(false),
             Condition::PriceBelowSma50 => day.sma50.map(|s| day.close < s as f64).unwrap_or(false),
-            Condition::LagrangeAbove(threshold) => day.lagrange_score.map(|s| s >= *threshold).unwrap_or(false),
-            Condition::LagrangeBelow(threshold) => day.lagrange_score.map(|s| s <= *threshold).unwrap_or(false),
+            Condition::LagrangeAbove(threshold) => {
+                day.lagrange_score.map(|s| s >= *threshold).unwrap_or(false)
+            }
+            Condition::LagrangeBelow(threshold) => {
+                day.lagrange_score.map(|s| s <= *threshold).unwrap_or(false)
+            }
         }
     }
 }
@@ -172,12 +176,19 @@ pub fn run_strategy_backtest(
             num_trades: 0,
             days_tested: data.len(),
             final_capital: initial_capital,
+            equity_curve: vec![],
+            buy_hold_curve: vec![],
             insufficient_data: Some(format!(
                 "Need 30+ days of data to backtest. Currently have {} day(s) for {}.",
-                data.len(), ticker,
+                data.len(),
+                ticker,
             )),
         };
     }
+
+    let bh_shares = initial_capital / data[0].close;
+    let mut equity_curve = Vec::with_capacity(data.len());
+    let mut buy_hold_curve = Vec::with_capacity(data.len());
 
     let mut capital = initial_capital;
     let mut shares = 0.0_f64;
@@ -209,19 +220,38 @@ pub fn run_strategy_backtest(
             in_position = false;
         }
 
-        let val = if in_position { shares * day.close } else { capital };
-        if val > peak { peak = val; }
+        let val = if in_position {
+            shares * day.close
+        } else {
+            capital
+        };
+        if val > peak {
+            peak = val;
+        }
         let dd = (peak - val) / peak * 100.0;
-        if dd > max_dd { max_dd = dd; }
+        if dd > max_dd {
+            max_dd = dd;
+        }
+
+        equity_curve.push((day.date, val));
+        buy_hold_curve.push((day.date, bh_shares * day.close));
     }
 
     // Close open position
     let Some(last) = data.last() else {
         return BacktestResult {
-            ticker: ticker.to_string(), trades, total_return_pct: 0.0,
-            buy_hold_return_pct: 0.0, max_drawdown_pct: 0.0, win_rate_pct: 0.0,
-            signal_accuracy_pct: 0.0, num_trades: 0, days_tested: 0,
+            ticker: ticker.to_string(),
+            trades,
+            total_return_pct: 0.0,
+            buy_hold_return_pct: 0.0,
+            max_drawdown_pct: 0.0,
+            win_rate_pct: 0.0,
+            signal_accuracy_pct: 0.0,
+            num_trades: 0,
+            days_tested: 0,
             final_capital: initial_capital,
+            equity_curve: vec![],
+            buy_hold_curve: vec![],
             insufficient_data: Some("No data available".to_string()),
         };
     };
@@ -241,7 +271,11 @@ pub fn run_strategy_backtest(
     let total_ret = (capital - initial_capital) / initial_capital * 100.0;
     let wins = trades.iter().filter(|t| t.return_pct > 0.0).count();
     let num_trades = trades.len();
-    let win_rate = if num_trades == 0 { 0.0 } else { wins as f64 / num_trades as f64 * 100.0 };
+    let win_rate = if num_trades == 0 {
+        0.0
+    } else {
+        wins as f64 / num_trades as f64 * 100.0
+    };
 
     BacktestResult {
         ticker: ticker.to_string(),
@@ -254,6 +288,8 @@ pub fn run_strategy_backtest(
         num_trades,
         days_tested: data.len(),
         final_capital: capital,
+        equity_curve,
+        buy_hold_curve,
         insufficient_data: None,
     }
 }

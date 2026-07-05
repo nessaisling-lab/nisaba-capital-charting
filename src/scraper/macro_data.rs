@@ -16,16 +16,16 @@ use std::sync::Arc;
 // ---------------------------------------------------------------------------
 
 const FRED_SERIES: &[(&str, &str)] = &[
-    ("FEDFUNDS",  "Fed Funds Rate"),
-    ("CPIAUCSL",  "CPI (All Urban)"),
-    ("UNRATE",    "Unemployment Rate"),
-    ("GS10",      "10Y Treasury Yield"),
-    ("GS2",       "2Y Treasury Yield"),
-    ("T10Y2Y",    "10Y-2Y Yield Spread"),
-    ("GDPC1",     "Real GDP (Quarterly)"),
-    ("VIXCLS",    "CBOE VIX"),
-    ("M2SL",      "M2 Money Supply"),
-    ("DCOILWTICO","WTI Crude Oil"),
+    ("FEDFUNDS", "Fed Funds Rate"),
+    ("CPIAUCSL", "CPI (All Urban)"),
+    ("UNRATE", "Unemployment Rate"),
+    ("GS10", "10Y Treasury Yield"),
+    ("GS2", "2Y Treasury Yield"),
+    ("T10Y2Y", "10Y-2Y Yield Spread"),
+    ("GDPC1", "Real GDP (Quarterly)"),
+    ("VIXCLS", "CBOE VIX"),
+    ("M2SL", "M2 Money Supply"),
+    ("DCOILWTICO", "WTI Crude Oil"),
 ];
 
 // ---------------------------------------------------------------------------
@@ -40,7 +40,7 @@ struct FredResponse {
 #[derive(Debug, Deserialize)]
 struct FredObservation {
     date: String,
-    value: String,  // FRED uses "." for missing values
+    value: String, // FRED uses "." for missing values
 }
 
 // ---------------------------------------------------------------------------
@@ -81,7 +81,10 @@ async fn fetch_fred_series(
          &sort_order=asc"
     );
 
-    let resp = client.get(&url).send().await
+    let resp = client
+        .get(&url)
+        .send()
+        .await
         .context("FRED request failed")?;
 
     if !resp.status().is_success() {
@@ -90,18 +93,21 @@ async fn fetch_fred_series(
         anyhow::bail!("FRED returned HTTP {status}: {body_text}");
     }
 
-    let body: FredResponse = resp.json().await
-        .context("Failed to parse FRED response")?;
+    let body: FredResponse = resp.json().await.context("Failed to parse FRED response")?;
 
     let mut inserted = 0u64;
     for obs in &body.observations {
         // FRED uses "." as a sentinel for missing data
-        if obs.value == "." { continue; }
+        if obs.value == "." {
+            continue;
+        }
 
         let obs_date: NaiveDate = NaiveDate::parse_from_str(&obs.date, "%Y-%m-%d")
             .context(format!("Invalid FRED date: {}", obs.date))?;
 
-        let value: rust_decimal::Decimal = obs.value.parse()
+        let value: rust_decimal::Decimal = obs
+            .value
+            .parse()
             .context(format!("Invalid FRED value: {}", obs.value))?;
 
         let result = sqlx::query(

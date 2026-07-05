@@ -23,30 +23,30 @@ const MAX_TICKERS_PER_RUN: usize = 60;
 #[serde(rename_all = "camelCase")]
 #[allow(dead_code)] // `earnings_yield_ttm` deserialized from FMP API, used in future agent context
 struct FmpKeyMetrics {
-    market_cap_ttm:             Option<f64>,
-    pe_ratio_ttm:               Option<f64>,
-    pb_ratio_ttm:               Option<f64>,
-    price_to_sales_ratio_ttm:   Option<f64>,
+    market_cap_ttm: Option<f64>,
+    pe_ratio_ttm: Option<f64>,
+    pb_ratio_ttm: Option<f64>,
+    price_to_sales_ratio_ttm: Option<f64>,
     enterprise_value_over_ebitda_ttm: Option<f64>,
-    peg_ratio_ttm:              Option<f64>,
+    peg_ratio_ttm: Option<f64>,
     price_to_free_cash_flows_ttm: Option<f64>,
-    roe_ttm:                    Option<f64>,
-    roa_ttm:                    Option<f64>,
-    debt_to_equity_ttm:         Option<f64>,
-    current_ratio_ttm:          Option<f64>,
+    roe_ttm: Option<f64>,
+    roa_ttm: Option<f64>,
+    debt_to_equity_ttm: Option<f64>,
+    current_ratio_ttm: Option<f64>,
     free_cash_flow_per_share_ttm: Option<f64>,
     operating_cash_flow_per_share_ttm: Option<f64>,
-    revenue_per_share_ttm:      Option<f64>,
-    net_income_per_share_ttm:   Option<f64>,
-    dividend_yield_ttm:         Option<f64>,
-    earnings_yield_ttm:         Option<f64>,
-    shares_outstanding:         Option<f64>,
+    revenue_per_share_ttm: Option<f64>,
+    net_income_per_share_ttm: Option<f64>,
+    dividend_yield_ttm: Option<f64>,
+    earnings_yield_ttm: Option<f64>,
+    shares_outstanding: Option<f64>,
 }
 
 #[derive(Debug, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 struct FmpRatios {
-    net_profit_margin_ttm:     Option<f64>,
+    net_profit_margin_ttm: Option<f64>,
     operating_profit_margin_ttm: Option<f64>,
 }
 
@@ -115,7 +115,8 @@ pub async fn fetch_fundamentals(
     for ticker in &tickers {
         let fh_ref = finnhub_key.as_deref().map(|s| s.as_str());
         let av_ref = av_key.as_deref().map(|s| s.as_str());
-        match fetch_and_store_with_fallback(ticker, &pool, &client, &fmp_key, fh_ref, av_ref).await {
+        match fetch_and_store_with_fallback(ticker, &pool, &client, &fmp_key, fh_ref, av_ref).await
+        {
             Ok(true) => ok_count += 1,
             Ok(false) => {} // no data from any source
             Err(ref e) if e.to_string().contains("403") && fh_ref.is_none() => {
@@ -126,7 +127,9 @@ pub async fn fetch_fundamentals(
                 break;
             }
             Err(e) => {
-                if e.to_string().contains("403") { fmp_403_count += 1; }
+                if e.to_string().contains("403") {
+                    fmp_403_count += 1;
+                }
                 eprintln!("[Fundamentals] {ticker}: {e}");
                 err_count += 1;
             }
@@ -154,7 +157,7 @@ pub(crate) async fn fetch_and_store_with_fallback(
     client: &reqwest::Client,
     api_key: &str,
     finnhub_key: Option<&str>,
-    av_key:      Option<&str>,
+    av_key: Option<&str>,
 ) -> Result<bool> {
     // Try FMP first
     match fetch_fmp(ticker, client, api_key).await {
@@ -168,10 +171,13 @@ pub(crate) async fn fetch_and_store_with_fallback(
     }
 
     // Fallback cascade — only when caller provided AV key (AV OVERVIEW is third tier).
-    let av = match av_key { Some(k) => k, None => return Err(anyhow::anyhow!("FMP failed and no fallback keys provided")) };
-    let (sf, source) = crate::sources::fundamentals::fetch_fundamentals_fallback(
-        ticker, client, finnhub_key, av,
-    ).await?;
+    let av = match av_key {
+        Some(k) => k,
+        None => return Err(anyhow::anyhow!("FMP failed and no fallback keys provided")),
+    };
+    let (sf, source) =
+        crate::sources::fundamentals::fetch_fundamentals_fallback(ticker, client, finnhub_key, av)
+            .await?;
     insert_sourced(ticker, pool, &sf, source).await?;
     println!("[Fundamentals] {ticker}: filled from {source}");
     Ok(true)
@@ -187,29 +193,38 @@ async fn fetch_fmp(
     );
     let km_label = format!("FMP key-metrics {ticker}");
     let km_list: Vec<FmpKeyMetrics> = crate::retry::with_retry(&km_label, || async {
-        let r = client.get(&km_url).send().await
+        let r = client
+            .get(&km_url)
+            .send()
+            .await
             .context("FMP key-metrics request failed")?;
         if !r.status().is_success() {
             anyhow::bail!("FMP key-metrics HTTP {}", r.status());
         }
-        r.json::<Vec<FmpKeyMetrics>>().await
+        r.json::<Vec<FmpKeyMetrics>>()
+            .await
             .context("FMP key-metrics JSON parse")
-    }).await?;
+    })
+    .await?;
     let km = km_list.into_iter().next().unwrap_or_default();
 
-    let rat_url = format!(
-        "https://financialmodelingprep.com/api/v3/ratios-ttm/{ticker}?apikey={api_key}"
-    );
+    let rat_url =
+        format!("https://financialmodelingprep.com/api/v3/ratios-ttm/{ticker}?apikey={api_key}");
     let rat_label = format!("FMP ratios {ticker}");
     let rat_list: Vec<FmpRatios> = crate::retry::with_retry(&rat_label, || async {
-        let r = client.get(&rat_url).send().await
+        let r = client
+            .get(&rat_url)
+            .send()
+            .await
             .context("FMP ratios request failed")?;
         if !r.status().is_success() {
             anyhow::bail!("FMP ratios HTTP {}", r.status());
         }
-        r.json::<Vec<FmpRatios>>().await
+        r.json::<Vec<FmpRatios>>()
+            .await
             .context("FMP ratios JSON parse")
-    }).await?;
+    })
+    .await?;
     let rat = rat_list.into_iter().next().unwrap_or_default();
 
     if km.pe_ratio_ttm.is_none() && km.pb_ratio_ttm.is_none() && km.market_cap_ttm.is_none() {
@@ -229,18 +244,18 @@ async fn insert_fmp(
 
     // Derive absolute values from per-share metrics
     let shares = km.shares_outstanding.map(|s| s as i64);
-    let fcf = km.free_cash_flow_per_share_ttm.and_then(|ps| {
-        km.shares_outstanding.map(|s| (ps * s) as i64)
-    });
-    let operating_cf = km.operating_cash_flow_per_share_ttm.and_then(|ps| {
-        km.shares_outstanding.map(|s| (ps * s) as i64)
-    });
-    let revenue = km.revenue_per_share_ttm.and_then(|ps| {
-        km.shares_outstanding.map(|s| (ps * s) as i64)
-    });
-    let net_income = km.net_income_per_share_ttm.and_then(|ps| {
-        km.shares_outstanding.map(|s| (ps * s) as i64)
-    });
+    let fcf = km
+        .free_cash_flow_per_share_ttm
+        .and_then(|ps| km.shares_outstanding.map(|s| (ps * s) as i64));
+    let operating_cf = km
+        .operating_cash_flow_per_share_ttm
+        .and_then(|ps| km.shares_outstanding.map(|s| (ps * s) as i64));
+    let revenue = km
+        .revenue_per_share_ttm
+        .and_then(|ps| km.shares_outstanding.map(|s| (ps * s) as i64));
+    let net_income = km
+        .net_income_per_share_ttm
+        .and_then(|ps| km.shares_outstanding.map(|s| (ps * s) as i64));
     let eps = km.net_income_per_share_ttm;
 
     sqlx::query(

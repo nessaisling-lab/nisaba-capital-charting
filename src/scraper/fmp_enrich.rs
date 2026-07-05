@@ -25,19 +25,19 @@ const MAX_PROFILE_PER_RUN: usize = 240;
 
 #[derive(Debug, Deserialize)]
 struct FmpStock {
-    symbol:            String,
-    name:              Option<String>,
+    symbol: String,
+    name: Option<String>,
     #[serde(rename = "exchangeShortName")]
-    exchange:          Option<String>,
+    exchange: Option<String>,
     #[serde(rename = "type")]
-    asset_type:        Option<String>,
+    asset_type: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
 struct FmpProfile {
     #[serde(rename = "ipoDate")]
     ipo_date: Option<String>,
-    sector:   Option<String>,
+    sector: Option<String>,
     industry: Option<String>,
 }
 
@@ -67,15 +67,16 @@ pub async fn seed_ticker_universe(
     api_key: Arc<String>,
 ) {
     // Only run if we have fewer than 1000 FMP-sourced rows
-    let fmp_count: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM company_metadata WHERE data_source = 'fmp'",
-    )
-    .fetch_one(pool.as_ref())
-    .await
-    .unwrap_or(0);
+    let fmp_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM company_metadata WHERE data_source = 'fmp'")
+            .fetch_one(pool.as_ref())
+            .await
+            .unwrap_or(0);
 
     if fmp_count >= 1000 {
-        println!("[FMP] Universe already seeded ({fmp_count} FMP tickers) — skipping stock list fetch.");
+        println!(
+            "[FMP] Universe already seeded ({fmp_count} FMP tickers) — skipping stock list fetch."
+        );
         return;
     }
 
@@ -114,7 +115,9 @@ pub async fn enrich_ipo_dates(
         .min(MAX_PROFILE_PER_RUN as i64) as usize;
 
     if budget == 0 {
-        println!("[FMP] Daily budget exhausted ({fmp_calls_today} calls today). Skipping enrichment.");
+        println!(
+            "[FMP] Daily budget exhausted ({fmp_calls_today} calls today). Skipping enrichment."
+        );
         return;
     }
 
@@ -160,16 +163,16 @@ pub async fn enrich_ipo_dates(
                 }
 
                 if let Some(ipo_date) = ipo_date_opt {
-                    let updated = sqlx::query(
-                        "UPDATE company_metadata SET ipo_date = $1 WHERE ticker = $2",
-                    )
-                    .bind(ipo_date)
-                    .bind(ticker)
-                    .execute(pool.as_ref())
-                    .await;
+                    let updated =
+                        sqlx::query("UPDATE company_metadata SET ipo_date = $1 WHERE ticker = $2")
+                            .bind(ipo_date)
+                            .bind(ticker)
+                            .execute(pool.as_ref())
+                            .await;
 
                     if updated.is_ok() {
-                        crate::enrich_common::seed_one_natal_chart(pool.as_ref(), ticker, ipo_date).await;
+                        crate::enrich_common::seed_one_natal_chart(pool.as_ref(), ticker, ipo_date)
+                            .await;
                         println!("[FMP] {ticker}: {ipo_date} — natal chart seeded");
                         enriched += 1;
                     } else if let Err(e) = updated {
@@ -210,24 +213,30 @@ async fn fetch_stock_list(
     client: &reqwest::Client,
     api_key: &str,
 ) -> Result<(usize, usize)> {
-    let url = format!(
-        "https://financialmodelingprep.com/api/v3/stock/list?apikey={api_key}"
-    );
+    let url = format!("https://financialmodelingprep.com/api/v3/stock/list?apikey={api_key}");
 
-    let resp = client.get(&url).send().await
+    let resp = client
+        .get(&url)
+        .send()
+        .await
         .context("FMP stock/list request failed")?;
 
     if !resp.status().is_success() {
         anyhow::bail!("FMP stock/list HTTP {}", resp.status());
     }
 
-    let stocks: Vec<FmpStock> = resp.json().await
+    let stocks: Vec<FmpStock> = resp
+        .json()
+        .await
         .context("Failed to parse FMP stock list")?;
 
-    println!("[FMP] Received {} tickers from FMP stock list.", stocks.len());
+    println!(
+        "[FMP] Received {} tickers from FMP stock list.",
+        stocks.len()
+    );
 
     let mut inserted = 0usize;
-    let mut skipped  = 0usize;
+    let mut skipped = 0usize;
 
     for s in &stocks {
         // Only US common stocks and ETFs — skip warrants, rights, etc.
@@ -240,9 +249,9 @@ async fn fetch_stock_list(
             continue;
         }
 
-        let exchange    = s.exchange.as_deref().unwrap_or("NYSE");
-        let (lat, lon)  = exchange_coords(exchange);
-        let name        = s.name.as_deref().unwrap_or(&s.symbol);
+        let exchange = s.exchange.as_deref().unwrap_or("NYSE");
+        let (lat, lon) = exchange_coords(exchange);
+        let name = s.name.as_deref().unwrap_or(&s.symbol);
 
         let result = sqlx::query(
             "INSERT INTO company_metadata \
@@ -260,7 +269,7 @@ async fn fetch_stock_list(
 
         match result {
             Ok(r) if r.rows_affected() > 0 => inserted += 1,
-            Ok(_)  => skipped += 1,
+            Ok(_) => skipped += 1,
             Err(e) => eprintln!("[FMP] Insert failed for {}: {e}", s.symbol),
         }
     }
@@ -274,28 +283,31 @@ async fn fetch_profile_ipo_date(
     client: &reqwest::Client,
     api_key: &str,
 ) -> Result<(Option<NaiveDate>, Option<String>, Option<String>)> {
-    let url = format!(
-        "https://financialmodelingprep.com/api/v3/profile/{ticker}?apikey={api_key}"
-    );
+    let url = format!("https://financialmodelingprep.com/api/v3/profile/{ticker}?apikey={api_key}");
 
     let resp = client.get(&url).send().await?;
     if !resp.status().is_success() {
         anyhow::bail!("FMP profile HTTP {}", resp.status());
     }
 
-    let profiles: FmpProfileResponse = resp.json().await
-        .context("Failed to parse FMP profile")?;
+    let profiles: FmpProfileResponse = resp.json().await.context("Failed to parse FMP profile")?;
 
     let profile = profiles.into_iter().next();
 
-    let date = profile.as_ref()
+    let date = profile
+        .as_ref()
         .and_then(|p| p.ipo_date.as_deref())
         .filter(|s| !s.is_empty() && *s != "null" && *s != "None" && *s != "0000-00-00")
         .and_then(|s| s.parse::<NaiveDate>().ok());
 
-    let sector   = profile.as_ref().and_then(|p| p.sector.clone()).filter(|s| !s.is_empty());
-    let industry = profile.as_ref().and_then(|p| p.industry.clone()).filter(|s| !s.is_empty());
+    let sector = profile
+        .as_ref()
+        .and_then(|p| p.sector.clone())
+        .filter(|s| !s.is_empty());
+    let industry = profile
+        .as_ref()
+        .and_then(|p| p.industry.clone())
+        .filter(|s| !s.is_empty());
 
     Ok((date, sector, industry))
 }
-

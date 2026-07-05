@@ -4,9 +4,9 @@
 //! astrological score across all scored tickers. Larger sectors (more tickers)
 //! get proportionally wider cells. Labels show sector name, avg score, and count.
 
+use iced::mouse;
 use iced::widget::canvas::{self};
 use iced::{Color, Point, Rectangle, Size};
-use iced::mouse;
 
 use crate::db::SectorSummary;
 use crate::state::Message;
@@ -119,7 +119,9 @@ impl canvas::Program<Message> for SectorHeatMap {
             }
 
             x += cell_width;
-            if x >= bounds.width { break; }
+            if x >= bounds.width {
+                break;
+            }
         }
 
         vec![frame.into_geometry()]

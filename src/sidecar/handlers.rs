@@ -19,12 +19,11 @@ use crate::AppState;
 pub async fn list_providers(
     State(state): State<AppState>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    let rows: Vec<(String,)> = sqlx::query_as(
-        "SELECT DISTINCT provider FROM provider_observations ORDER BY provider",
-    )
-    .fetch_all(state.pool.as_ref())
-    .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let rows: Vec<(String,)> =
+        sqlx::query_as("SELECT DISTINCT provider FROM provider_observations ORDER BY provider")
+            .fetch_all(state.pool.as_ref())
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let providers: Vec<String> = rows.into_iter().map(|(p,)| p).collect();
     Ok(Json(serde_json::json!({ "data": providers })))
 }
@@ -43,12 +42,17 @@ pub async fn list_provider_series(
     .fetch_all(state.pool.as_ref())
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    let series: Vec<_> = rows.into_iter().map(|(s, l, r, u)| {
-        serde_json::json!({
-            "series_id": s, "label": l, "region": r, "unit": u,
+    let series: Vec<_> = rows
+        .into_iter()
+        .map(|(s, l, r, u)| {
+            serde_json::json!({
+                "series_id": s, "label": l, "region": r, "unit": u,
+            })
         })
-    }).collect();
-    Ok(Json(serde_json::json!({ "provider": provider, "data": series })))
+        .collect();
+    Ok(Json(
+        serde_json::json!({ "provider": provider, "data": series }),
+    ))
 }
 
 #[derive(Deserialize)]
@@ -63,7 +67,13 @@ pub async fn series_observations(
     Query(q): Query<SeriesQuery>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
     let limit = q.limit.unwrap_or(500).min(5000);
-    let rows: Vec<(chrono::NaiveDate, Option<f64>, Option<String>, Option<String>, Option<String>)> = if let Some(region) = &q.region {
+    let rows: Vec<(
+        chrono::NaiveDate,
+        Option<f64>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+    )> = if let Some(region) = &q.region {
         sqlx::query_as(
             "SELECT observation_date, value, label, region, unit
              FROM provider_observations
@@ -92,15 +102,18 @@ pub async fn series_observations(
         .await
     }
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    let data: Vec<_> = rows.into_iter().map(|(d, v, l, r, u)| {
-        serde_json::json!({
-            "date": d.to_string(),
-            "value": v,
-            "label": l,
-            "region": r,
-            "unit": u,
+    let data: Vec<_> = rows
+        .into_iter()
+        .map(|(d, v, l, r, u)| {
+            serde_json::json!({
+                "date": d.to_string(),
+                "value": v,
+                "label": l,
+                "region": r,
+                "unit": u,
+            })
         })
-    }).collect();
+        .collect();
     Ok(Json(serde_json::json!({
         "provider": provider,
         "series_id": series_id,
@@ -113,14 +126,15 @@ pub async fn series_observations(
 pub async fn list_tickers(
     State(state): State<AppState>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    let rows: Vec<(String,)> = sqlx::query_as(
-        "SELECT ticker FROM tickers WHERE active = true ORDER BY ticker LIMIT 5000",
-    )
-    .fetch_all(state.pool.as_ref())
-    .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let rows: Vec<(String,)> =
+        sqlx::query_as("SELECT ticker FROM tickers WHERE active = true ORDER BY ticker LIMIT 5000")
+            .fetch_all(state.pool.as_ref())
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let tickers: Vec<String> = rows.into_iter().map(|(t,)| t).collect();
-    Ok(Json(serde_json::json!({ "count": tickers.len(), "data": tickers })))
+    Ok(Json(
+        serde_json::json!({ "count": tickers.len(), "data": tickers }),
+    ))
 }
 
 #[derive(Deserialize)]
@@ -134,7 +148,14 @@ pub async fn ticker_prices(
     Query(q): Query<PricesQuery>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
     let limit = q.limit.unwrap_or(252).min(5000);
-    let rows: Vec<(chrono::NaiveDate, rust_decimal::Decimal, rust_decimal::Decimal, rust_decimal::Decimal, rust_decimal::Decimal, i64)> = sqlx::query_as(
+    let rows: Vec<(
+        chrono::NaiveDate,
+        rust_decimal::Decimal,
+        rust_decimal::Decimal,
+        rust_decimal::Decimal,
+        rust_decimal::Decimal,
+        i64,
+    )> = sqlx::query_as(
         "SELECT date, open, high, low, close, volume
          FROM price_data
          WHERE ticker = $1
@@ -146,16 +167,33 @@ pub async fn ticker_prices(
     .fetch_all(state.pool.as_ref())
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    let data: Vec<_> = rows.into_iter().map(|(d, o, h, l, c, v)| {
-        serde_json::json!({
-            "date": d.to_string(),
-            "open": o.to_string().parse::<f64>().unwrap_or(0.0),
-            "high": h.to_string().parse::<f64>().unwrap_or(0.0),
-            "low":  l.to_string().parse::<f64>().unwrap_or(0.0),
-            "close": c.to_string().parse::<f64>().unwrap_or(0.0),
-            "volume": v,
+
+    if rows.is_empty() {
+        println!(
+            "[Sidecar] No data for {}, spawning scraper in background...",
+            ticker
+        );
+        let t = ticker.clone();
+        std::thread::spawn(move || {
+            let _ = std::process::Command::new("cargo")
+                .args(&["run", "--bin", "scraper", "--", "--ticker", &t])
+                .status();
+        });
+    }
+
+    let data: Vec<_> = rows
+        .into_iter()
+        .map(|(d, o, h, l, c, v)| {
+            serde_json::json!({
+                "date": d.to_string(),
+                "open": o.to_string().parse::<f64>().unwrap_or(0.0),
+                "high": h.to_string().parse::<f64>().unwrap_or(0.0),
+                "low":  l.to_string().parse::<f64>().unwrap_or(0.0),
+                "close": c.to_string().parse::<f64>().unwrap_or(0.0),
+                "volume": v,
+            })
         })
-    }).collect();
+        .collect();
     Ok(Json(serde_json::json!({ "ticker": ticker, "data": data })))
 }
 
@@ -174,18 +212,21 @@ pub async fn ticker_lagrange(
     .fetch_all(state.pool.as_ref())
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    let data: Vec<_> = rows.into_iter().map(|(d, s, l, fin, astro, mac, sht, conc)| {
-        serde_json::json!({
-            "date": d.to_string(),
-            "score": s,
-            "label": l,
-            "fin_score": fin,
-            "astro_score": astro,
-            "macro_score": mac,
-            "short_score": sht,
-            "concordance": conc,
+    let data: Vec<_> = rows
+        .into_iter()
+        .map(|(d, s, l, fin, astro, mac, sht, conc)| {
+            serde_json::json!({
+                "date": d.to_string(),
+                "score": s,
+                "label": l,
+                "fin_score": fin,
+                "astro_score": astro,
+                "macro_score": mac,
+                "short_score": sht,
+                "concordance": conc,
+            })
         })
-    }).collect();
+        .collect();
     Ok(Json(serde_json::json!({ "ticker": ticker, "data": data })))
 }
 
@@ -213,7 +254,15 @@ pub async fn ticker_fundamentals(
     State(state): State<AppState>,
     Path(ticker): Path<String>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    let row: Option<(Option<f64>, Option<f64>, Option<f64>, Option<f64>, Option<f64>, Option<f64>, Option<i64>)> = sqlx::query_as(
+    let row: Option<(
+        Option<f64>,
+        Option<f64>,
+        Option<f64>,
+        Option<f64>,
+        Option<f64>,
+        Option<f64>,
+        Option<i64>,
+    )> = sqlx::query_as(
         "SELECT pe_ratio, pb_ratio, ps_ratio, ev_ebitda, peg_ratio, roe, market_cap
          FROM fundamental_metrics
          WHERE ticker = $1

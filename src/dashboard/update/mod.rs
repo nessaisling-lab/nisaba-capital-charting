@@ -22,15 +22,16 @@ use std::time::Duration;
 use crate::tabs::Tab;
 
 use crate::db::{
-    connect_db, fetch_alerts, fetch_available_sectors, fetch_daily_transits,
-    fetch_lagrange_history, fetch_macro_indicators, fetch_market_fear_greed,
-    fetch_gdelt, fetch_named_watchlists, fetch_polymarket, fetch_portfolio, fetch_portfolio_pnl,
-    fetch_recently_viewed, fetch_retrograde_events, fetch_rss_articles,
-    fetch_sector_summaries, fetch_settings, fetch_ticker_earnings,
-    fetch_transactions, fetch_universe_count, fetch_universe_page,
-    fetch_watchlist_summaries, fetch_astro_calendar, fetch_fear_greed,
-    load_tickers, upsert_setting,
-    paper::{fetch_paper_account, fetch_paper_positions, fetch_paper_trades, fetch_paper_daily_values},
+    connect_db, fetch_alerts, fetch_astro_calendar, fetch_available_sectors, fetch_daily_transits,
+    fetch_fear_greed, fetch_gdelt, fetch_lagrange_history, fetch_macro_indicators,
+    fetch_market_fear_greed, fetch_named_watchlists, fetch_polymarket, fetch_portfolio,
+    fetch_portfolio_pnl, fetch_recently_viewed, fetch_retrograde_events, fetch_rss_articles,
+    fetch_sector_summaries, fetch_settings, fetch_ticker_earnings, fetch_transactions,
+    fetch_universe_count, fetch_universe_page, fetch_watchlist_summaries, load_tickers,
+    paper::{
+        fetch_paper_account, fetch_paper_daily_values, fetch_paper_positions, fetch_paper_trades,
+    },
+    upsert_setting,
 };
 use crate::state::{Dashboard, Message};
 
@@ -65,24 +66,78 @@ impl Dashboard {
     pub fn fetch_all(pool: &Arc<PgPool>, ticker: String) -> Task<Message> {
         use crate::db::*;
         Task::batch([
-            Task::perform(fetch_prices(Arc::clone(pool), ticker.clone()), Message::DataLoaded),
-            Task::perform(fetch_insider_trades(Arc::clone(pool), ticker.clone()), Message::InsiderTradesLoaded),
-            Task::perform(fetch_8k_filings(Arc::clone(pool), ticker.clone()), Message::FilingsLoaded),
-            Task::perform(fetch_holdings(Arc::clone(pool), ticker.clone()), Message::HoldingsLoaded),
-            Task::perform(fetch_news(Arc::clone(pool), ticker.clone()), Message::NewsLoaded),
-            Task::perform(fetch_analyst_rating(Arc::clone(pool), ticker.clone()), Message::AnalystRatingLoaded),
-            Task::perform(fetch_sentiment(Arc::clone(pool), ticker.clone()), Message::SentimentLoaded),
-            Task::perform(fetch_astro_score(Arc::clone(pool), ticker.clone()), Message::AstroScoreLoaded),
-            Task::perform(fetch_natal_chart(Arc::clone(pool), ticker.clone()), Message::NatalChartLoaded),
-            Task::perform(fetch_natal_angles(Arc::clone(pool), ticker.clone()), Message::NatalAnglesLoaded),
-            Task::perform(fetch_ipo_date(Arc::clone(pool), ticker.clone()), Message::IpoDateLoaded),
-            Task::perform(fetch_astro_active_aspects(Arc::clone(pool), ticker.clone()), Message::AstroAspectsLoaded),
-            Task::perform(fetch_horoscope(Arc::clone(pool), ticker.clone()), Message::HoroscopeLoaded),
-            Task::perform(fetch_short_interest(Arc::clone(pool), ticker.clone()), Message::ShortInterestLoaded),
-            Task::perform(fetch_rss_tone(Arc::clone(pool), ticker.clone()), Message::RssToneLoaded),
-            Task::perform(fetch_fundamentals(Arc::clone(pool), ticker.clone()), Message::FundamentalsLoaded),
-            Task::perform(fetch_ticker_earnings(Arc::clone(pool), ticker.clone()), Message::EarningsLoaded),
-            Task::perform(fetch_wiki_summary(Arc::clone(pool), ticker), Message::WikiSummaryLoaded),
+            Task::perform(
+                fetch_prices(Arc::clone(pool), ticker.clone()),
+                Message::DataLoaded,
+            ),
+            Task::perform(
+                fetch_insider_trades(Arc::clone(pool), ticker.clone()),
+                Message::InsiderTradesLoaded,
+            ),
+            Task::perform(
+                fetch_8k_filings(Arc::clone(pool), ticker.clone()),
+                Message::FilingsLoaded,
+            ),
+            Task::perform(
+                fetch_holdings(Arc::clone(pool), ticker.clone()),
+                Message::HoldingsLoaded,
+            ),
+            Task::perform(
+                fetch_news(Arc::clone(pool), ticker.clone()),
+                Message::NewsLoaded,
+            ),
+            Task::perform(
+                fetch_analyst_rating(Arc::clone(pool), ticker.clone()),
+                Message::AnalystRatingLoaded,
+            ),
+            Task::perform(
+                fetch_sentiment(Arc::clone(pool), ticker.clone()),
+                Message::SentimentLoaded,
+            ),
+            Task::perform(
+                fetch_astro_score(Arc::clone(pool), ticker.clone()),
+                Message::AstroScoreLoaded,
+            ),
+            Task::perform(
+                fetch_natal_chart(Arc::clone(pool), ticker.clone()),
+                Message::NatalChartLoaded,
+            ),
+            Task::perform(
+                fetch_natal_angles(Arc::clone(pool), ticker.clone()),
+                Message::NatalAnglesLoaded,
+            ),
+            Task::perform(
+                fetch_ipo_date(Arc::clone(pool), ticker.clone()),
+                Message::IpoDateLoaded,
+            ),
+            Task::perform(
+                fetch_astro_active_aspects(Arc::clone(pool), ticker.clone()),
+                Message::AstroAspectsLoaded,
+            ),
+            Task::perform(
+                fetch_horoscope(Arc::clone(pool), ticker.clone()),
+                Message::HoroscopeLoaded,
+            ),
+            Task::perform(
+                fetch_short_interest(Arc::clone(pool), ticker.clone()),
+                Message::ShortInterestLoaded,
+            ),
+            Task::perform(
+                fetch_rss_tone(Arc::clone(pool), ticker.clone()),
+                Message::RssToneLoaded,
+            ),
+            Task::perform(
+                fetch_fundamentals(Arc::clone(pool), ticker.clone()),
+                Message::FundamentalsLoaded,
+            ),
+            Task::perform(
+                fetch_ticker_earnings(Arc::clone(pool), ticker.clone()),
+                Message::EarningsLoaded,
+            ),
+            Task::perform(
+                fetch_wiki_summary(Arc::clone(pool), ticker),
+                Message::WikiSummaryLoaded,
+            ),
         ])
     }
 
@@ -126,34 +181,107 @@ impl Dashboard {
                 if let Some(pool) = &self.pool {
                     Task::batch([
                         Self::fetch_all(pool, self.selected_ticker.clone()),
-                        Task::perform(fetch_ticker_earnings(Arc::clone(pool), self.selected_ticker.clone()), Message::EarningsLoaded),
-                        Task::perform(fetch_market_fear_greed(Arc::clone(pool)), Message::MarketFGLoaded),
-                        Task::perform(fetch_daily_transits(Arc::clone(pool)), Message::TransitsLoaded),
-                        Task::perform(fetch_macro_indicators(Arc::clone(pool)), Message::MacroDataLoaded),
-                        Task::perform(fetch_watchlist_summaries(Arc::clone(pool)), Message::WatchlistLoaded),
-                        Task::perform(fetch_lagrange_history(Arc::clone(pool), self.selected_ticker.clone()), Message::LagrangeHistoryLoaded),
+                        Task::perform(
+                            fetch_ticker_earnings(Arc::clone(pool), self.selected_ticker.clone()),
+                            Message::EarningsLoaded,
+                        ),
+                        Task::perform(
+                            fetch_market_fear_greed(Arc::clone(pool)),
+                            Message::MarketFGLoaded,
+                        ),
+                        Task::perform(
+                            fetch_daily_transits(Arc::clone(pool)),
+                            Message::TransitsLoaded,
+                        ),
+                        Task::perform(
+                            fetch_macro_indicators(Arc::clone(pool)),
+                            Message::MacroDataLoaded,
+                        ),
+                        Task::perform(
+                            fetch_watchlist_summaries(Arc::clone(pool)),
+                            Message::WatchlistLoaded,
+                        ),
+                        Task::perform(
+                            fetch_lagrange_history(Arc::clone(pool), self.selected_ticker.clone()),
+                            Message::LagrangeHistoryLoaded,
+                        ),
                         Task::perform(fetch_portfolio(Arc::clone(pool)), Message::PortfolioLoaded),
-                        Task::perform(fetch_recently_viewed(Arc::clone(pool)), Message::RecentlyViewedLoaded),
-                        Task::perform(crate::db::seed_default_favorites_if_empty(Arc::clone(pool)), Message::FavoritesLoaded),
+                        Task::perform(
+                            fetch_recently_viewed(Arc::clone(pool)),
+                            Message::RecentlyViewedLoaded,
+                        ),
+                        Task::perform(
+                            crate::db::seed_default_favorites_if_empty(Arc::clone(pool)),
+                            Message::FavoritesLoaded,
+                        ),
                         Task::perform(fetch_alerts(Arc::clone(pool)), Message::AlertsLoaded),
-                        Task::perform(fetch_universe_page(Arc::clone(pool), None, None, None, 0, 50, crate::state::UniverseSortCol::default().sql_expr(), false), Message::UniverseLoaded),
-                        Task::perform(fetch_universe_count(Arc::clone(pool), None, None, None), Message::UniverseCountLoaded),
-                        Task::perform(fetch_available_sectors(Arc::clone(pool)), Message::UniverseSectorsLoaded),
-                        Task::perform(fetch_sector_summaries(Arc::clone(pool)), Message::SectorSummariesLoaded),
-                        Task::perform(fetch_named_watchlists(Arc::clone(pool)), Message::NamedWatchlistsLoaded),
-                        Task::perform(fetch_portfolio_pnl(Arc::clone(pool)), Message::PortfolioPnlLoaded),
-                        Task::perform(fetch_transactions(Arc::clone(pool)), Message::TransactionsLoaded),
+                        Task::perform(
+                            fetch_universe_page(
+                                Arc::clone(pool),
+                                None,
+                                None,
+                                None,
+                                0,
+                                50,
+                                crate::state::UniverseSortCol::default().sql_expr(),
+                                false,
+                            ),
+                            Message::UniverseLoaded,
+                        ),
+                        Task::perform(
+                            fetch_universe_count(Arc::clone(pool), None, None, None),
+                            Message::UniverseCountLoaded,
+                        ),
+                        Task::perform(
+                            fetch_available_sectors(Arc::clone(pool)),
+                            Message::UniverseSectorsLoaded,
+                        ),
+                        Task::perform(
+                            fetch_sector_summaries(Arc::clone(pool)),
+                            Message::SectorSummariesLoaded,
+                        ),
+                        Task::perform(
+                            fetch_named_watchlists(Arc::clone(pool)),
+                            Message::NamedWatchlistsLoaded,
+                        ),
+                        Task::perform(
+                            fetch_portfolio_pnl(Arc::clone(pool)),
+                            Message::PortfolioPnlLoaded,
+                        ),
+                        Task::perform(
+                            fetch_transactions(Arc::clone(pool)),
+                            Message::TransactionsLoaded,
+                        ),
                         Task::perform(fetch_settings(Arc::clone(pool)), Message::SettingsLoaded),
-                        Task::perform(fetch_rss_articles(Arc::clone(pool)), Message::RssArticlesLoaded),
-                        Task::perform(fetch_polymarket(Arc::clone(pool)), Message::PolymarketLoaded),
+                        Task::perform(
+                            fetch_rss_articles(Arc::clone(pool)),
+                            Message::RssArticlesLoaded,
+                        ),
+                        Task::perform(
+                            fetch_polymarket(Arc::clone(pool)),
+                            Message::PolymarketLoaded,
+                        ),
                         Task::perform(fetch_gdelt(Arc::clone(pool)), Message::GdeltLoaded),
                         // Paper Trail data
-                        Task::perform(fetch_paper_account(Arc::clone(pool)), Message::PaperAccountLoaded),
-                        Task::perform(fetch_paper_positions(Arc::clone(pool)), Message::PaperPositionsLoaded),
-                        Task::perform(fetch_paper_trades(Arc::clone(pool)), Message::PaperTradesLoaded),
-                        Task::perform(fetch_paper_daily_values(Arc::clone(pool)), Message::PaperValuesLoaded),
+                        Task::perform(
+                            fetch_paper_account(Arc::clone(pool)),
+                            Message::PaperAccountLoaded,
+                        ),
+                        Task::perform(
+                            fetch_paper_positions(Arc::clone(pool)),
+                            Message::PaperPositionsLoaded,
+                        ),
+                        Task::perform(
+                            fetch_paper_trades(Arc::clone(pool)),
+                            Message::PaperTradesLoaded,
+                        ),
+                        Task::perform(
+                            fetch_paper_daily_values(Arc::clone(pool)),
+                            Message::PaperValuesLoaded,
+                        ),
                         {
-                            let retro_start = chrono::Local::now().date_naive() - chrono::Duration::days(365);
+                            let retro_start =
+                                chrono::Local::now().date_naive() - chrono::Duration::days(365);
                             let retro_end = chrono::Local::now().date_naive();
                             Task::perform(
                                 fetch_retrograde_events(Arc::clone(pool), retro_start, retro_end),
@@ -174,7 +302,12 @@ impl Dashboard {
                                     .unwrap_or(now)
                             };
                             Task::perform(
-                                fetch_astro_calendar(Arc::clone(pool), self.selected_ticker.clone(), start, end),
+                                fetch_astro_calendar(
+                                    Arc::clone(pool),
+                                    self.selected_ticker.clone(),
+                                    start,
+                                    end,
+                                ),
                                 Message::CalendarLoaded,
                             )
                         },
@@ -218,7 +351,9 @@ impl Dashboard {
             }
             Message::ToggleTheme => {
                 self.theme_mode = self.theme_mode.next();
-                let hour = self.circadian_override.unwrap_or_else(crate::theme::current_hour);
+                let hour = self
+                    .circadian_override
+                    .unwrap_or_else(crate::theme::current_hour);
                 self.theme = crate::theme::iced_theme(self.theme_mode, hour);
                 Task::none()
             }
@@ -229,7 +364,8 @@ impl Dashboard {
             }
             Message::CircadianSliderReset => {
                 self.circadian_override = None;
-                self.theme = crate::theme::iced_theme(self.theme_mode, crate::theme::current_hour());
+                self.theme =
+                    crate::theme::iced_theme(self.theme_mode, crate::theme::current_hour());
                 Task::none()
             }
             Message::TogglePriceTable => {
@@ -252,14 +388,6 @@ impl Dashboard {
                 self.os_notifications = enabled;
                 Task::none()
             }
-            Message::TestNotification => {
-                self.push_toast("Firing test notification…");
-                Task::perform(
-                    async { crate::update::helpers::fire_test_notification().await },
-                    |_| Message::NotificationTestComplete,
-                )
-            }
-            Message::NotificationTestComplete => Task::none(),
             Message::NatalWheelZoom(delta) => {
                 let next = (self.natal_zoom + delta).clamp(0.6, 2.4);
                 self.natal_zoom = next;
@@ -284,10 +412,22 @@ impl Dashboard {
                     self.status = "Refreshing...".to_string();
                     Task::batch([
                         Self::fetch_all(pool, self.selected_ticker.clone()),
-                        Task::perform(fetch_lagrange_history(Arc::clone(pool), self.selected_ticker.clone()), Message::LagrangeHistoryLoaded),
-                        Task::perform(fetch_market_fear_greed(Arc::clone(pool)), Message::MarketFGLoaded),
-                        Task::perform(fetch_watchlist_summaries(Arc::clone(pool)), Message::WatchlistLoaded),
-                        Task::perform(fetch_macro_indicators(Arc::clone(pool)), Message::MacroDataLoaded),
+                        Task::perform(
+                            fetch_lagrange_history(Arc::clone(pool), self.selected_ticker.clone()),
+                            Message::LagrangeHistoryLoaded,
+                        ),
+                        Task::perform(
+                            fetch_market_fear_greed(Arc::clone(pool)),
+                            Message::MarketFGLoaded,
+                        ),
+                        Task::perform(
+                            fetch_watchlist_summaries(Arc::clone(pool)),
+                            Message::WatchlistLoaded,
+                        ),
+                        Task::perform(
+                            fetch_macro_indicators(Arc::clone(pool)),
+                            Message::MacroDataLoaded,
+                        ),
                         Task::perform(fetch_alerts(Arc::clone(pool)), Message::AlertsLoaded),
                     ])
                 } else {
@@ -316,8 +456,7 @@ impl Dashboard {
                     }
                     // Candlestick chart draw-in (v9.0) — 500ms staggered entrance
                     if self.chart_draw_progress < 1.0 {
-                        self.chart_draw_progress = (self.chart_draw_progress
-                            + dt / 0.5)  // 500ms total duration
+                        self.chart_draw_progress = (self.chart_draw_progress + dt / 0.5) // 500ms total duration
                             .min(1.0);
                         still_animating |= self.chart_draw_progress < 1.0;
                     }
@@ -331,7 +470,11 @@ impl Dashboard {
                     // Per-tab hover expand/collapse (v7.3 Grimoire)
                     for idx in 0..Tab::all().len() {
                         let tab = Tab::all()[idx];
-                        let target = if self.hovered_tab == Some(tab) { 1.0_f32 } else { 0.0 };
+                        let target = if self.hovered_tab == Some(tab) {
+                            1.0_f32
+                        } else {
+                            0.0
+                        };
                         if (self.tab_hover_progress[idx] - target).abs() > 0.001 {
                             let speed = if target > self.tab_hover_progress[idx] {
                                 crate::animation::TAB_HOVER_EXPAND_DURATION
@@ -340,9 +483,11 @@ impl Dashboard {
                             };
                             let delta = dt / speed;
                             if target > self.tab_hover_progress[idx] {
-                                self.tab_hover_progress[idx] = (self.tab_hover_progress[idx] + delta).min(1.0);
+                                self.tab_hover_progress[idx] =
+                                    (self.tab_hover_progress[idx] + delta).min(1.0);
                             } else {
-                                self.tab_hover_progress[idx] = (self.tab_hover_progress[idx] - delta).max(0.0);
+                                self.tab_hover_progress[idx] =
+                                    (self.tab_hover_progress[idx] - delta).max(0.0);
                             }
                             still_animating = true;
                         }
@@ -396,7 +541,8 @@ impl Dashboard {
                 self.expire_notifications();
                 // Refresh palette on tick (skip if user has slider override)
                 if self.circadian_override.is_none() {
-                    self.theme = crate::theme::iced_theme(self.theme_mode, crate::theme::current_hour());
+                    self.theme =
+                        crate::theme::iced_theme(self.theme_mode, crate::theme::current_hour());
                 }
                 if let Some(pool) = &self.pool {
                     Task::batch([
@@ -423,7 +569,8 @@ impl Dashboard {
                             "Leather" | "Dark" => crate::theme::ThemeMode::Leather,
                             _ => crate::theme::ThemeMode::Auto,
                         };
-                        self.theme = crate::theme::iced_theme(self.theme_mode, crate::theme::current_hour());
+                        self.theme =
+                            crate::theme::iced_theme(self.theme_mode, crate::theme::current_hour());
                     }
                     if k == "refresh_interval_secs" {
                         self.settings_refresh_input = v.clone();
@@ -461,7 +608,8 @@ impl Dashboard {
                         "Leather" | "Dark" => crate::theme::ThemeMode::Leather,
                         _ => crate::theme::ThemeMode::Auto,
                     };
-                    self.theme = crate::theme::iced_theme(self.theme_mode, crate::theme::current_hour());
+                    self.theme =
+                        crate::theme::iced_theme(self.theme_mode, crate::theme::current_hour());
                 }
                 if key == "font_scale" {
                     let (scale, label) = match value.as_str() {
@@ -522,7 +670,8 @@ impl Dashboard {
             }
             // v12.2.3 — single click handles both dismiss + optional route.
             Message::NotificationClicked(id) => {
-                let route = self.notifications
+                let route = self
+                    .notifications
                     .iter()
                     .find(|n| n.id == id)
                     .and_then(|n| n.on_click.clone());
@@ -554,7 +703,7 @@ impl Dashboard {
         let tick_rate = if self.animating {
             Duration::from_millis(16) // 60fps during animation
         } else {
-            Duration::from_secs(30)   // idle polling
+            Duration::from_secs(30) // idle polling
         };
         Subscription::batch([
             iced::time::every(tick_rate).map(|_| Message::Tick),

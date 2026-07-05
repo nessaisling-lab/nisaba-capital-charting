@@ -13,9 +13,9 @@ use super::ephemeris::Planet;
 
 #[derive(Debug, Clone)]
 pub struct ArabicPart {
-    pub name:      &'static str,
+    pub name: &'static str,
     pub longitude: f64,
-    pub meaning:   &'static str,
+    pub meaning: &'static str,
 }
 
 /// Compute the four most financially-relevant Arabic Parts.
@@ -24,11 +24,21 @@ pub fn compute_parts(
     ascendant: Option<f64>,
     natal_positions: &[super::ephemeris::PlanetSnapshot],
 ) -> Vec<ArabicPart> {
-    let asc = match ascendant { Some(a) => a, None => return Vec::new() };
-    let lon_of = |p: Planet| -> Option<f64> {
-        natal_positions.iter().find(|x| x.planet == p).map(|x| x.longitude)
+    let asc = match ascendant {
+        Some(a) => a,
+        None => return Vec::new(),
     };
-    let (sun, moon, mercury) = (lon_of(Planet::Sun), lon_of(Planet::Moon), lon_of(Planet::Mercury));
+    let lon_of = |p: Planet| -> Option<f64> {
+        natal_positions
+            .iter()
+            .find(|x| x.planet == p)
+            .map(|x| x.longitude)
+    };
+    let (sun, moon, mercury) = (
+        lon_of(Planet::Sun),
+        lon_of(Planet::Moon),
+        lon_of(Planet::Mercury),
+    );
 
     let mut parts = Vec::new();
 
@@ -64,11 +74,11 @@ pub fn compute_parts(
 
 #[derive(Debug, Clone)]
 pub struct PartActivation {
-    pub planet:    Planet,
+    pub planet: Planet,
     pub part_name: &'static str,
-    pub aspect:    &'static str,
-    pub orb:       f64,
-    pub strength:  f32,
+    pub aspect: &'static str,
+    pub orb: f64,
+    pub strength: f32,
 }
 
 pub fn detect_part_aspects(
@@ -77,24 +87,32 @@ pub fn detect_part_aspects(
 ) -> Vec<PartActivation> {
     const ORB: f64 = 3.0;
     let aspects: &[(f64, &'static str, f32)] = &[
-        (0.0,   "Conjunction",  4.0),
-        (60.0,  "Sextile",      2.0),
-        (90.0,  "Square",      -3.0),
-        (120.0, "Trine",        3.5),
-        (180.0, "Opposition",  -3.5),
+        (0.0, "Conjunction", 4.0),
+        (60.0, "Sextile", 2.0),
+        (90.0, "Square", -3.0),
+        (120.0, "Trine", 3.5),
+        (180.0, "Opposition", -3.5),
     ];
 
     let mut out = Vec::new();
     for transit in transits {
-        if transit.planet == Planet::Moon { continue; }
+        if transit.planet == Planet::Moon {
+            continue;
+        }
         for part in parts {
             let mut sep = (transit.longitude - part.longitude).abs() % 360.0;
-            if sep > 180.0 { sep = 360.0 - sep; }
+            if sep > 180.0 {
+                sep = 360.0 - sep;
+            }
             for (angle, name, base_strength) in aspects {
                 let diff = (sep - angle).abs();
                 if diff <= ORB {
                     let tightness = 1.0 - (diff / ORB) * 0.5;
-                    let part_weight: f32 = if part.name == "Part of Fortune" { 1.0 } else { 0.5 };
+                    let part_weight: f32 = if part.name == "Part of Fortune" {
+                        1.0
+                    } else {
+                        0.5
+                    };
                     out.push(PartActivation {
                         planet: transit.planet,
                         part_name: part.name,
@@ -114,25 +132,31 @@ pub fn part_activation_score_total(acts: &[PartActivation]) -> f32 {
 }
 
 pub fn parts_to_json(parts: &[ArabicPart], activations: &[PartActivation]) -> serde_json::Value {
-    let parts_arr: Vec<serde_json::Value> = parts.iter().map(|p| {
-        let (sign, deg) = super::ephemeris::longitude_to_sign(p.longitude);
-        serde_json::json!({
-            "name":      p.name,
-            "longitude": (p.longitude * 100.0).round() / 100.0,
-            "sign":      sign,
-            "degree":    (deg * 10.0).round() / 10.0,
-            "meaning":   p.meaning,
+    let parts_arr: Vec<serde_json::Value> = parts
+        .iter()
+        .map(|p| {
+            let (sign, deg) = super::ephemeris::longitude_to_sign(p.longitude);
+            serde_json::json!({
+                "name":      p.name,
+                "longitude": (p.longitude * 100.0).round() / 100.0,
+                "sign":      sign,
+                "degree":    (deg * 10.0).round() / 10.0,
+                "meaning":   p.meaning,
+            })
         })
-    }).collect();
-    let acts_arr: Vec<serde_json::Value> = activations.iter().map(|a| {
-        serde_json::json!({
-            "planet":   a.planet.name(),
-            "part":     a.part_name,
-            "aspect":   a.aspect,
-            "orb":      (a.orb * 100.0).round() / 100.0,
-            "strength": (a.strength * 10.0).round() / 10.0,
+        .collect();
+    let acts_arr: Vec<serde_json::Value> = activations
+        .iter()
+        .map(|a| {
+            serde_json::json!({
+                "planet":   a.planet.name(),
+                "part":     a.part_name,
+                "aspect":   a.aspect,
+                "orb":      (a.orb * 100.0).round() / 100.0,
+                "strength": (a.strength * 10.0).round() / 10.0,
+            })
         })
-    }).collect();
+        .collect();
     serde_json::json!({
         "parts": parts_arr,
         "activations": acts_arr,
@@ -147,7 +171,11 @@ mod tests {
     fn snap(planet: Planet, lon: f64) -> PlanetSnapshot {
         let (sign, degree) = super::super::ephemeris::longitude_to_sign(lon);
         PlanetSnapshot {
-            planet, longitude: lon, sign, degree, retrograde: false,
+            planet,
+            longitude: lon,
+            sign,
+            degree,
+            retrograde: false,
             declination: super::super::ephemeris::ecliptic_to_declination(lon, 0.0),
         }
     }
@@ -172,8 +200,12 @@ mod tests {
         let parts = compute_parts(Some(0.0), &natal);
         let transits = vec![snap(Planet::Jupiter, 91.5)];
         let acts = detect_part_aspects(&parts, &transits);
-        let conj = acts.iter().find(|a| a.part_name == "Part of Fortune"
-                                     && a.aspect == "Conjunction");
-        assert!(conj.is_some(), "Expected Jupiter conjunct Fortune, got {acts:?}");
+        let conj = acts
+            .iter()
+            .find(|a| a.part_name == "Part of Fortune" && a.aspect == "Conjunction");
+        assert!(
+            conj.is_some(),
+            "Expected Jupiter conjunct Fortune, got {acts:?}"
+        );
     }
 }

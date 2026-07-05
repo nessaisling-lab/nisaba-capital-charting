@@ -63,7 +63,7 @@ struct SparqlResults {
 
 #[derive(Debug, Deserialize)]
 struct SparqlBinding {
-    ticker:        SparqlValue,
+    ticker: SparqlValue,
     #[serde(rename = "inceptionDate")]
     inception_date: SparqlValue,
 }
@@ -100,9 +100,7 @@ pub async fn enrich_founding_dates(
 
     match fetch_and_enrich(&pool, &client, &user_agent).await {
         Ok((updated, seeded)) => {
-            println!(
-                "[Wikidata] Done — {updated} IPO dates filled, {seeded} natal charts seeded."
-            );
+            println!("[Wikidata] Done — {updated} IPO dates filled, {seeded} natal charts seeded.");
             crate::log_fetch(pool.as_ref(), "wikidata", None, "sparql", "ok", None).await;
         }
         Err(e) => eprintln!("[Wikidata] SPARQL request failed: {e:#}"),
@@ -132,7 +130,9 @@ async fn fetch_and_enrich(
         anyhow::bail!("Wikidata returned HTTP {}", resp.status());
     }
 
-    let body: SparqlResponse = resp.json().await
+    let body: SparqlResponse = resp
+        .json()
+        .await
         .context("Failed to parse Wikidata SPARQL response")?;
 
     println!(
@@ -144,7 +144,9 @@ async fn fetch_and_enrich(
     let mut wikidata_dates: HashMap<String, NaiveDate> = HashMap::new();
     for binding in &body.results.bindings {
         let ticker = binding.ticker.value.trim().to_uppercase();
-        if ticker.is_empty() { continue; }
+        if ticker.is_empty() {
+            continue;
+        }
 
         // Wikidata dates: "1977-04-01T00:00:00Z" or "+1977-04-01T00:00:00Z"
         let raw = binding.inception_date.value.trim_start_matches('+');
@@ -168,17 +170,15 @@ async fn fetch_and_enrich(
     .unwrap_or_default();
 
     let mut updated = 0usize;
-    let mut seeded  = 0usize;
+    let mut seeded = 0usize;
 
     for ticker in &null_tickers {
         if let Some(&date) = wikidata_dates.get(ticker.as_str()) {
-            let result = sqlx::query(
-                "UPDATE company_metadata SET ipo_date = $1 WHERE ticker = $2",
-            )
-            .bind(date)
-            .bind(ticker)
-            .execute(pool)
-            .await;
+            let result = sqlx::query("UPDATE company_metadata SET ipo_date = $1 WHERE ticker = $2")
+                .bind(date)
+                .bind(ticker)
+                .execute(pool)
+                .await;
 
             if result.is_ok() {
                 updated += 1;
@@ -191,4 +191,3 @@ async fn fetch_and_enrich(
 
     Ok((updated, seeded))
 }
-

@@ -36,15 +36,15 @@ use super::swisseph_bridge::snapshot_all_precise;
 /// One progressed chart — natal chart advanced by (years since natal) days.
 pub struct ProgressedChart {
     /// Target date the progression is for.
-    pub target_date:    NaiveDate,
+    pub target_date: NaiveDate,
     /// Years (with fractional part) since natal date.
-    pub years_elapsed:  f64,
+    pub years_elapsed: f64,
     /// Equivalent calendar date that the progression "looks at" — the
     /// natal date + `years_elapsed` *days*. For AAPL 2026-05-06 this is
     /// ~1981-01-27 (45.4 days after natal).
     pub equivalent_date: NaiveDate,
     /// Snapshot of all bodies at the progressed moment.
-    pub planets:        Vec<PlanetSnapshot>,
+    pub planets: Vec<PlanetSnapshot>,
     /// Aspects between progressed planets and natal planets.
     pub aspects_to_natal: Vec<ProgressedAspect>,
 }
@@ -53,9 +53,9 @@ pub struct ProgressedChart {
 #[derive(Debug, Clone)]
 pub struct ProgressedAspect {
     pub progressed_planet: Planet,
-    pub natal_planet:      Planet,
-    pub aspect:            AspectType,
-    pub orb:               f64,
+    pub natal_planet: Planet,
+    pub aspect: AspectType,
+    pub orb: f64,
 }
 
 /// Marker indicating a progressed Sun or Moon has crossed a sign cusp.
@@ -63,14 +63,14 @@ pub struct ProgressedAspect {
 /// next month — major character shift" type signals.
 #[derive(Debug, Clone)]
 pub struct SignIngress {
-    pub planet:        Planet,
-    pub from_sign:     &'static str,
-    pub to_sign:       &'static str,
+    pub planet: Planet,
+    pub from_sign: &'static str,
+    pub to_sign: &'static str,
     /// Date of the sign-cusp crossing. May be in the past (recent) or
     /// future (upcoming).
-    pub ingress_date:  NaiveDate,
+    pub ingress_date: NaiveDate,
     /// Whether this is in the past (relative to target_date) or future.
-    pub days_offset:   i64,
+    pub days_offset: i64,
 }
 
 // ---------------------------------------------------------------------------
@@ -81,7 +81,10 @@ pub struct SignIngress {
 ///
 /// Returns `Ok` even when years_elapsed is fractional or 0; the chart is
 /// always defined. Aspects use the same orb table as transit detection.
-pub fn compute_progressed_chart(natal: &NatalChart, target_date: NaiveDate) -> Result<ProgressedChart> {
+pub fn compute_progressed_chart(
+    natal: &NatalChart,
+    target_date: NaiveDate,
+) -> Result<ProgressedChart> {
     // ── Years elapsed (fractional) ────────────────────────────────
     let natal_date = natal.ipo_date;
     let days_elapsed = (target_date - natal_date).num_days();
@@ -89,7 +92,9 @@ pub fn compute_progressed_chart(natal: &NatalChart, target_date: NaiveDate) -> R
 
     // ── Compute progressed JD = natal_jd + years_elapsed days ─────
     let natal_jd = date_to_jdn(
-        natal_date.year(), natal_date.month(), natal_date.day(),
+        natal_date.year(),
+        natal_date.month(),
+        natal_date.day(),
         14.5, // Match natal compute time (09:30 EST = 14:30 UT)
     );
     let progressed_jd = natal_jd + years_elapsed;
@@ -106,18 +111,24 @@ pub fn compute_progressed_chart(natal: &NatalChart, target_date: NaiveDate) -> R
         for natal_p in &natal.positions {
             // Same-planet conjunction is uninteresting (the planet hasn't
             // moved much by definition), so skip Sun-Sun, Moon-Moon, etc.
-            if prog_p.planet == natal_p.planet { continue; }
+            if prog_p.planet == natal_p.planet {
+                continue;
+            }
             if let Some((aspect, orb)) = find_aspect(prog_p.longitude, natal_p.longitude) {
                 aspects.push(ProgressedAspect {
                     progressed_planet: prog_p.planet,
-                    natal_planet:      natal_p.planet,
+                    natal_planet: natal_p.planet,
                     aspect,
                     orb,
                 });
             }
         }
     }
-    aspects.sort_by(|a, b| a.orb.partial_cmp(&b.orb).unwrap_or(std::cmp::Ordering::Equal));
+    aspects.sort_by(|a, b| {
+        a.orb
+            .partial_cmp(&b.orb)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
 
     Ok(ProgressedChart {
         target_date,
@@ -141,10 +152,14 @@ pub fn upcoming_sign_ingresses(
 
     // Compute the "current" progressed Sun + Moon signs.
     let current = compute_progressed_chart(natal, target_date)?;
-    let current_sun_sign = current.planets.iter()
+    let current_sun_sign = current
+        .planets
+        .iter()
         .find(|p| p.planet == Planet::Sun)
         .map(|p| p.sign);
-    let current_moon_sign = current.planets.iter()
+    let current_moon_sign = current
+        .planets
+        .iter()
         .find(|p| p.planet == Planet::Moon)
         .map(|p| p.sign);
 
@@ -161,8 +176,16 @@ pub fn upcoming_sign_ingresses(
             Ok(c) => c,
             Err(_) => continue,
         };
-        let sun_sign = chart.planets.iter().find(|p| p.planet == Planet::Sun).map(|p| p.sign);
-        let moon_sign = chart.planets.iter().find(|p| p.planet == Planet::Moon).map(|p| p.sign);
+        let sun_sign = chart
+            .planets
+            .iter()
+            .find(|p| p.planet == Planet::Sun)
+            .map(|p| p.sign);
+        let moon_sign = chart
+            .planets
+            .iter()
+            .find(|p| p.planet == Planet::Moon)
+            .map(|p| p.sign);
 
         if let (Some(prev), Some(now)) = (last_sun, sun_sign) {
             if prev != now {
@@ -207,7 +230,8 @@ pub fn summary_line(prog: &ProgressedChart) -> String {
         None => "Prog. Sun unknown".to_string(),
     };
     let aspect_part = match lead_aspect {
-        Some(a) => format!("Prog. {} {} natal {} ({:.1}°)",
+        Some(a) => format!(
+            "Prog. {} {} natal {} ({:.1}°)",
             a.progressed_planet.name(),
             a.aspect.name(),
             a.natal_planet.name(),
@@ -230,9 +254,9 @@ fn jd_to_naive_date(jd: f64) -> NaiveDate {
     let d = (4 * c + 3) / 1461;
     let e = c - (1461 * d) / 4;
     let m = (5 * e + 2) / 153;
-    let day   = (e - (153 * m + 2) / 5 + 1) as u32;
+    let day = (e - (153 * m + 2) / 5 + 1) as u32;
     let month = (m + 3 - 12 * (m / 10)) as u32;
-    let year  = (100 * b + d - 4800 + (m / 10)) as i32;
+    let year = (100 * b + d - 4800 + (m / 10)) as i32;
     NaiveDate::from_ymd_opt(year, month, day)
         .unwrap_or_else(|| NaiveDate::from_ymd_opt(1970, 1, 1).unwrap())
 }
@@ -267,7 +291,12 @@ mod tests {
         // Equivalent date should be ~Jan 26, 1981
         let expected = NaiveDate::from_ymd_opt(1981, 1, 26).unwrap();
         let delta = (prog.equivalent_date - expected).num_days().abs();
-        assert!(delta <= 2, "Equivalent date {} too far from {}", prog.equivalent_date, expected);
+        assert!(
+            delta <= 2,
+            "Equivalent date {} too far from {}",
+            prog.equivalent_date,
+            expected
+        );
     }
 
     /// Progressed Sun should have moved ~45° from natal Sun (1°/yr × 45y).
@@ -278,10 +307,20 @@ mod tests {
         let natal = aapl_natal();
         let target = NaiveDate::from_ymd_opt(2026, 5, 6).unwrap();
         let prog = compute_progressed_chart(&natal, target).unwrap();
-        let prog_sun = prog.planets.iter().find(|p| p.planet == Planet::Sun).unwrap();
-        let natal_sun = natal.positions.iter().find(|p| p.planet == Planet::Sun).unwrap();
+        let prog_sun = prog
+            .planets
+            .iter()
+            .find(|p| p.planet == Planet::Sun)
+            .unwrap();
+        let natal_sun = natal
+            .positions
+            .iter()
+            .find(|p| p.planet == Planet::Sun)
+            .unwrap();
         let mut diff = prog_sun.longitude - natal_sun.longitude;
-        if diff < 0.0 { diff += 360.0; }
+        if diff < 0.0 {
+            diff += 360.0;
+        }
         // Sun moves ~0.985°/day → 45.4 days × 0.985 ≈ 44.7°
         assert!(
             (diff - 44.7).abs() < 2.0,
@@ -299,19 +338,39 @@ mod tests {
         let natal = aapl_natal();
         let target = NaiveDate::from_ymd_opt(2026, 5, 6).unwrap();
         let prog = compute_progressed_chart(&natal, target).unwrap();
-        let prog_pluto = prog.planets.iter().find(|p| p.planet == Planet::Pluto).unwrap();
-        let natal_pluto = natal.positions.iter().find(|p| p.planet == Planet::Pluto).unwrap();
-        let prog_sun = prog.planets.iter().find(|p| p.planet == Planet::Sun).unwrap();
-        let natal_sun = natal.positions.iter().find(|p| p.planet == Planet::Sun).unwrap();
+        let prog_pluto = prog
+            .planets
+            .iter()
+            .find(|p| p.planet == Planet::Pluto)
+            .unwrap();
+        let natal_pluto = natal
+            .positions
+            .iter()
+            .find(|p| p.planet == Planet::Pluto)
+            .unwrap();
+        let prog_sun = prog
+            .planets
+            .iter()
+            .find(|p| p.planet == Planet::Sun)
+            .unwrap();
+        let natal_sun = natal
+            .positions
+            .iter()
+            .find(|p| p.planet == Planet::Sun)
+            .unwrap();
 
         let pluto_diff = {
             let mut d = (prog_pluto.longitude - natal_pluto.longitude).abs();
-            if d > 180.0 { d = 360.0 - d; }
+            if d > 180.0 {
+                d = 360.0 - d;
+            }
             d
         };
         let sun_diff = {
             let mut d = (prog_sun.longitude - natal_sun.longitude).abs();
-            if d > 180.0 { d = 360.0 - d; }
+            if d > 180.0 {
+                d = 360.0 - d;
+            }
             d
         };
         assert!(
@@ -319,7 +378,10 @@ mod tests {
             "Pluto ({pluto_diff:.3}°) should move slower than Sun ({sun_diff:.3}°)",
         );
         // And Pluto motion should be < 2° in 45 days as a sanity bound.
-        assert!(pluto_diff < 2.0, "Pluto progressed motion unrealistic: {pluto_diff:.3}°");
+        assert!(
+            pluto_diff < 2.0,
+            "Pluto progressed motion unrealistic: {pluto_diff:.3}°"
+        );
     }
 
     /// Aspects between progressed and natal planets must NOT include
@@ -332,8 +394,11 @@ mod tests {
         let target = NaiveDate::from_ymd_opt(2026, 5, 6).unwrap();
         let prog = compute_progressed_chart(&natal, target).unwrap();
         for asp in &prog.aspects_to_natal {
-            assert_ne!(asp.progressed_planet, asp.natal_planet,
-                "Same-planet aspect should be filtered out: {:?}", asp);
+            assert_ne!(
+                asp.progressed_planet, asp.natal_planet,
+                "Same-planet aspect should be filtered out: {:?}",
+                asp
+            );
         }
     }
 

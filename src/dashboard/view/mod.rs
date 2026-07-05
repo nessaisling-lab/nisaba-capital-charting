@@ -1,18 +1,21 @@
-pub(crate) mod shared;
-mod overview;
 mod astrology_tab;
-mod universe;
-mod fundamentals;
-mod research;
-mod portfolio_tab;
-mod paper_trail;
-mod settings;
 mod encyclopedia;
+mod fundamentals;
+mod overview;
+mod paper_trail;
+mod portfolio_tab;
+mod research;
+mod settings;
+pub(crate) mod shared;
+mod universe;
 
-use iced::widget::{button, column, container, mouse_area, pick_list, row, rule, scrollable, stack, text, text_input, Canvas, Column, Row, Shader, Space};
+use iced::widget::{
+    button, column, container, mouse_area, pick_list, row, scrollable, stack, text, text_input,
+    Canvas, Column, Row, Space,
+};
 use iced::{Alignment, Color, Element, Length};
 
-use crate::ornaments::{BellIcon, BookSpine, Corner, PageBorderCorner, PageHeaderOrnament, ShootingStar, TabSparkle};
+use crate::ornaments::{BellIcon, ShootingStar, TabSparkle};
 
 use crate::animation;
 use crate::font;
@@ -34,8 +37,11 @@ impl Dashboard {
                 .width(Length::Fixed(theme::sw(280.0)))
                 .size(theme::text_base()),
             button(
-                text(icons::SEARCH.to_string()).font(icons::PHOSPHOR).size(theme::text_sm())
-            ).on_press(Message::TickerSearchSubmit),
+                text(icons::SEARCH.to_string())
+                    .font(icons::PHOSPHOR)
+                    .size(theme::text_sm())
+            )
+            .on_press(Message::TickerSearchSubmit),
         ]
         .spacing(4)
         .align_y(Alignment::Center);
@@ -43,48 +49,63 @@ impl Dashboard {
         let autocomplete: Element<Message> = if self.autocomplete_suggestions.is_empty() {
             row![].into()
         } else {
-            let items: Vec<Element<Message>> = self.autocomplete_suggestions.iter()
+            let items: Vec<Element<Message>> = self
+                .autocomplete_suggestions
+                .iter()
                 .map(|(ticker, name)| {
-                    button(
-                        text(format!("{ticker}  —  {name}")).size(theme::text_base())
-                    )
-                    .on_press(Message::AutocompleteSelected(ticker.clone()))
-                    .width(Length::Fixed(340.0))
-                    .into()
+                    button(text(format!("{ticker}  —  {name}")).size(theme::text_base()))
+                        .on_press(Message::AutocompleteSelected(ticker.clone()))
+                        .width(Length::Fixed(340.0))
+                        .into()
                 })
                 .collect();
             iced::widget::column(items).spacing(2).into()
         };
 
         // Icon-only action buttons (v11.1: no text labels)
-        let refresh_btn = button(
-            if self.refreshing {
-                row![
-                    text(icons::ARROW_REPEAT.to_string()).font(icons::PHOSPHOR).size(theme::text_md()),
-                    text("\u{2026}").size(theme::text_xs()),
-                ].spacing(2).align_y(Alignment::Center)
-            } else {
-                row![
-                    text(icons::ARROW_REPEAT.to_string()).font(icons::PHOSPHOR).size(theme::text_md()),
-                ].spacing(0).align_y(Alignment::Center)
-            }
-        ).on_press(Message::RefreshNow);
+        let refresh_btn = button(if self.refreshing {
+            row![
+                text(icons::ARROW_REPEAT.to_string())
+                    .font(icons::PHOSPHOR)
+                    .size(theme::text_md()),
+                text("\u{2026}").size(theme::text_xs()),
+            ]
+            .spacing(2)
+            .align_y(Alignment::Center)
+        } else {
+            row![text(icons::ARROW_REPEAT.to_string())
+                .font(icons::PHOSPHOR)
+                .size(theme::text_md()),]
+            .spacing(0)
+            .align_y(Alignment::Center)
+        })
+        .on_press(Message::RefreshNow);
 
         // v11.5.F6 — drop "…" suffix on fetch_btn while fetching; the
         // progress bar below the nav row already conveys activity.
         let fetch_btn: Element<Message> = if self.fetching_ticker {
             button(
-                text(icons::DOWNLOAD.to_string()).font(icons::PHOSPHOR).size(theme::text_md()),
-            ).into()
+                text(icons::DOWNLOAD.to_string())
+                    .font(icons::PHOSPHOR)
+                    .size(theme::text_md()),
+            )
+            .into()
         } else {
             button(
-                text(icons::DOWNLOAD.to_string()).font(icons::PHOSPHOR).size(theme::text_md()),
-            ).on_press(Message::FetchThisTicker).into()
+                text(icons::DOWNLOAD.to_string())
+                    .font(icons::PHOSPHOR)
+                    .size(theme::text_md()),
+            )
+            .on_press(Message::FetchThisTicker)
+            .into()
         };
 
         let theme_btn = button(
-            text(icons::MOON_STARS.to_string()).font(icons::PHOSPHOR).size(theme::text_md()),
-        ).on_press(Message::ToggleTheme);
+            text(icons::MOON_STARS.to_string())
+                .font(icons::PHOSPHOR)
+                .size(theme::text_md()),
+        )
+        .on_press(Message::ToggleTheme);
 
         // v11.8.H — Settings moved to corner_top (top edge of page chrome).
         // User couldn't find gear icon among 4 small action icons even with
@@ -100,7 +121,14 @@ impl Dashboard {
         // favorite. Info opens the encyclopedia view for this ticker.
         let p_hdr = theme::palette();
         let is_fav = self.favorites.iter().any(|t| t == &self.selected_ticker);
-        let star_color = if is_fav { p_hdr.gold } else { Color { a: 0.4, ..p_hdr.gold } };
+        let star_color = if is_fav {
+            p_hdr.gold
+        } else {
+            Color {
+                a: 0.4,
+                ..p_hdr.gold
+            }
+        };
         let transparent_btn_style = |_t: &iced::Theme, _s| button::Style {
             background: None,
             text_color: Color::TRANSPARENT,
@@ -110,7 +138,11 @@ impl Dashboard {
         };
         let star_btn = button(
             text(icons::STAR.to_string())
-                .font(if is_fav { icons::PHOSPHOR_BOLD } else { icons::PHOSPHOR })
+                .font(if is_fav {
+                    icons::PHOSPHOR_BOLD
+                } else {
+                    icons::PHOSPHOR
+                })
                 .size(theme::text_md())
                 .color(star_color),
         )
@@ -128,15 +160,19 @@ impl Dashboard {
         .style(transparent_btn_style);
         let hl_stack: Element<Message> = if let Some(last) = self.rows.last() {
             let high: f64 = last.high.to_string().parse().unwrap_or(0.0);
-            let low:  f64 = last.low.to_string().parse().unwrap_or(0.0);
+            let low: f64 = last.low.to_string().parse().unwrap_or(0.0);
             column![
                 row![
                     text("H ").size(theme::text_xs()).color(p_hdr.ink_soft),
-                    text(format!("${high:.2}")).size(theme::text_xs()).color(p_hdr.ink_soft),
+                    text(format!("${high:.2}"))
+                        .size(theme::text_xs())
+                        .color(p_hdr.ink_soft),
                 ],
                 row![
                     text("L ").size(theme::text_xs()).color(p_hdr.ink_soft),
-                    text(format!("${low:.2}")).size(theme::text_xs()).color(p_hdr.ink_soft),
+                    text(format!("${low:.2}"))
+                        .size(theme::text_xs())
+                        .color(p_hdr.ink_soft),
                 ],
             ]
             .spacing(2)
@@ -150,9 +186,12 @@ impl Dashboard {
             row![
                 star_btn,
                 text(self.selected_ticker.as_str())
-                    .font(font::DISPLAY).size(theme::text_2xl()).color(p_hdr.gold),
+                    .font(font::DISPLAY)
+                    .size(theme::text_2xl())
+                    .color(p_hdr.gold),
                 text(format!("${close:.2}"))
-                    .font(font::DISPLAY).size(theme::text_lg()),
+                    .font(font::DISPLAY)
+                    .size(theme::text_lg()),
                 hl_stack,
                 info_btn,
             ]
@@ -163,7 +202,9 @@ impl Dashboard {
             row![
                 star_btn,
                 text(self.selected_ticker.as_str())
-                    .font(font::DISPLAY).size(theme::text_2xl()).color(p_hdr.gold),
+                    .font(font::DISPLAY)
+                    .size(theme::text_2xl())
+                    .color(p_hdr.gold),
                 info_btn,
             ]
             .spacing(10)
@@ -174,7 +215,8 @@ impl Dashboard {
         // v11.6.A — Favorites + Recent dropdowns (side-by-side under search)
         let favorites_dd: Element<Message> = if self.favorites.is_empty() {
             container(
-                text("\u{2606} no favorites").size(theme::text_xs())
+                text("\u{2606} no favorites")
+                    .size(theme::text_xs())
                     .color(theme::palette().ink_soft),
             )
             .padding([5, 10])
@@ -194,7 +236,8 @@ impl Dashboard {
 
         let recent_dd: Element<Message> = if self.recently_viewed.is_empty() {
             container(
-                text("\u{21BA} no recent").size(theme::text_xs())
+                text("\u{21BA} no recent")
+                    .size(theme::text_xs())
                     .color(theme::palette().ink_soft),
             )
             .padding([5, 10])
@@ -213,25 +256,15 @@ impl Dashboard {
         };
 
         // v11.6.A — right column: search+actions row, then fav+recent row.
-        let search_action_row = row![
-            search_bar,
-            action_icons,
-        ]
-        .spacing(6)
-        .align_y(Alignment::Center);
+        let search_action_row = row![search_bar, action_icons,]
+            .spacing(6)
+            .align_y(Alignment::Center);
 
-        let fav_recent_row = row![
-            favorites_dd,
-            recent_dd,
-        ]
-        .spacing(6);
+        let fav_recent_row = row![favorites_dd, recent_dd,].spacing(6);
 
-        let right_column = column![
-            search_action_row,
-            fav_recent_row,
-        ]
-        .spacing(6)
-        .width(Length::Fixed(theme::sw(420.0)));
+        let right_column = column![search_action_row, fav_recent_row,]
+            .spacing(6)
+            .width(Length::Fixed(theme::sw(420.0)));
 
         // v11.6.A — body row: hero ticker (fills) + right_column (fixed)
         let header_body = row![
@@ -266,19 +299,25 @@ impl Dashboard {
         // means layout NEVER reflows, addressing the original push-down bug.
         let fetch_inline_strip: Element<Message> = if self.fetching_ticker {
             let p_f = theme::palette();
-            let elapsed_s = self.fetch_start_time
+            let elapsed_s = self
+                .fetch_start_time
                 .map(|s| s.elapsed().as_secs())
                 .unwrap_or(0);
             row![
-                Canvas::new(ShootingStar { time: self.shader_time })
-                    .width(Length::Fixed(120.0))
-                    .height(Length::Fixed(18.0)),
+                Canvas::new(ShootingStar {
+                    time: self.shader_time
+                })
+                .width(Length::Fixed(120.0))
+                .height(Length::Fixed(18.0)),
                 text(format!(
                     "Fetching {} ({}s)",
                     self.selected_ticker, elapsed_s,
                 ))
                 .size(theme::text_xs())
-                .color(Color { a: 0.85, ..p_f.gold }),
+                .color(Color {
+                    a: 0.85,
+                    ..p_f.gold
+                }),
             ]
             .spacing(8)
             .align_y(Alignment::Center)
@@ -290,128 +329,66 @@ impl Dashboard {
 
         // ── Tab content dispatch ───────────────────────────────
         let tab_content: Element<Message> = match self.active_tab {
-            Tab::Astrology    => self.view_astrology(),
-            Tab::Overview     => self.view_overview(),
-            Tab::Universe     => self.view_universe(),
+            Tab::Astrology => self.view_astrology(),
+            Tab::Overview => self.view_overview(),
+            Tab::Universe => self.view_universe(),
             Tab::Fundamentals => self.view_fundamentals(),
-            Tab::Research     => self.view_research(),
-            Tab::Portfolio    => self.view_portfolio(),
-            Tab::PaperTrail   => self.view_paper_trail(),
+            Tab::Research => self.view_research(),
+            Tab::Portfolio => self.view_portfolio(),
+            Tab::PaperTrail => self.view_paper_trail(),
             Tab::Encyclopedia => self.view_encyclopedia(),
-            Tab::Settings     => self.view_settings(),
+            Tab::Settings => self.view_settings(),
         };
 
-        // ── Page transition: layered stagger (v9.0) ────────────
-        // Background + gold glow settle in first ~100ms (3× speed),
-        // then remaining animations complete over full 300ms duration.
-        // Visual effect: background snaps in fast, content follows.
         let progress = self.page_transition_progress;
-        let page_alpha = if progress < 1.0 {
+        let _page_alpha = if progress < 1.0 {
             animation::ease_out_cubic((progress * 3.0).min(1.0))
         } else {
             1.0
         };
 
-        // ── Book page content area with ornaments ──────────────
-        // v11.8.I — corner_top reverted to original spec. Settings gear
-        // moved into tab_bar row instead (per video review: "use a gear
-        // icon for that button and place it in the top right corner in
-        // the same row as the main tabs").
-        let corner_top = row![
-            Canvas::new(PageBorderCorner { corner: Corner::TopLeft })
-                .width(Length::Fixed(20.0)).height(Length::Fixed(20.0)),
-            Space::new().width(Length::Fill),
-            Canvas::new(PageBorderCorner { corner: Corner::TopRight })
-                .width(Length::Fixed(20.0)).height(Length::Fixed(20.0)),
-        ];
-        let corner_bottom = row![
-            Canvas::new(PageBorderCorner { corner: Corner::BottomLeft })
-                .width(Length::Fixed(20.0)).height(Length::Fixed(20.0)),
-            Space::new().width(Length::Fill),
-            Canvas::new(PageBorderCorner { corner: Corner::BottomRight })
-                .width(Length::Fixed(20.0)).height(Length::Fixed(20.0)),
-        ];
-
         // ── Horizontal tab bar (v7.4.1) ──────────────────────
-        let tab_bar = self.build_tab_bar();
+        let top_nav = self.build_tab_bar(); // This now returns the full top header
 
-        // v11.6.A — Tab strip moves to very top, then ornament, then header
-        let page_content = column![
-            corner_top,
-            tab_bar,
-            rule::horizontal(1),
+        let page_inner = column![
             compact_nav,
             fetch_inline_strip,
             autocomplete,
-            Canvas::new(PageHeaderOrnament)
-                .width(Length::Fill).height(Length::Fixed(20.0)),
+            Space::new().height(Length::Fixed(20.0)),
             tab_content,
-            corner_bottom,
         ]
-        .spacing(theme::SPACE_XS)
-        // v13.1.3 — Reverted to 20px right gutter. v13.0.B3's bump to
-        // 28px made the gutter inconsistency WORSE per v96 review
-        // ("Large unfortunate it's ignoring the scroll bar gutter
-        // boundary... compact doesn't work at all"). Real fix needs
-        // per-element overflow investigation — the gutter padding is
-        // already correct at this level; specific child elements are
-        // ignoring it. Tracked as a separate task.
-        .padding(iced::Padding { top: 0.0, right: 20.0, bottom: 0.0, left: 0.0 });
+        .spacing(theme::SPACE_MD)
+        .padding(iced::Padding {
+            top: 20.0,
+            right: 20.0,
+            bottom: 40.0,
+            left: 20.0,
+        });
+
+        let center_col = column![page_inner]
+            .width(Length::Fill)
+            .max_width(theme::MAX_WIDTH);
+
+        let centered_content = container(center_col)
+            .width(Length::Fill)
+            .center_x(Length::Fill);
 
         // Themed scrollbar — gold scroller on translucent rail (v7.5)
-        let styled_scroll = scrollable(page_content)
-            .style(shared::gold_scrollbar_style);
+        let styled_scroll = scrollable(centered_content).style(shared::gold_scrollbar_style);
 
-        let book_page: Element<Message> = container(styled_scroll)
+        let main_area: Element<Message> = container(styled_scroll)
             .width(Length::Fill)
             .height(Length::Fill)
-            .padding(theme::SPACE_MD as u16)
             .style(move |_theme: &iced::Theme| {
                 let p = theme::palette();
                 container::Style {
-                    background: Some(iced::Background::Color(
-                        Color { a: 0.4 + 0.6 * page_alpha, ..p.bg }
-                    )),
-                    border: iced::Border {
-                        color: p.rule,
-                        width: 1.0,
-                        radius: 2.0.into(),
-                    },
+                    background: Some(iced::Background::Color(Color { a: 1.0, ..p.bg })),
                     ..Default::default()
                 }
             })
             .into();
 
-        // ── Book spine + page ──────────────────────────────────
-        let spine = Canvas::new(BookSpine)
-            .width(Length::Fixed(20.0))
-            .height(Length::Fill);
-
-        // ── Final assembly: spine + page on GPU vignette ──
-        let book_layout = row![spine, book_page];
-
-        // GPU atmospheric background (v7.4)
-        let p_view = theme::palette();
-        let bg = theme::grimoire_outer_bg();
-        let vignette = Shader::new(crate::shaders::VignetteProgram {
-            time: self.shader_time,
-            page_alpha: if self.page_transition_progress < 1.0 {
-                animation::ease_out_cubic(self.page_transition_progress)
-            } else {
-                1.0
-            },
-            bg_color: [bg.r, bg.g, bg.b, bg.a],
-            gold_color: [p_view.gold.r, p_view.gold.g, p_view.gold.b, p_view.gold.a],
-        })
-        .width(Length::Fill)
-        .height(Length::Fill);
-
-        let padded_book = container(book_layout)
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .padding(theme::SPACE_SM as u16);
-
-        let base_view: Element<'_, Message> = stack![vignette, padded_book]
+        let base_view: Element<'_, Message> = column![top_nav, main_area]
             .width(Length::Fill)
             .height(Length::Fill)
             .into();
@@ -428,7 +405,10 @@ impl Dashboard {
                 .align_x(iced::alignment::Horizontal::Right)
                 .align_y(iced::alignment::Vertical::Top)
                 .padding(iced::Padding {
-                    top: 60.0, right: 60.0, bottom: 0.0, left: 0.0,
+                    top: 60.0,
+                    right: 60.0,
+                    bottom: 0.0,
+                    left: 0.0,
                 });
             stack![base_view, drawer_anchored]
                 .width(Length::Fill)
@@ -454,20 +434,23 @@ impl Dashboard {
                     };
                     let base_alpha = 0.94 * fade_alpha;
                     col.push(
-                        container(
-                            text(msg.clone()).size(theme::text_sm()).color(
-                                Color { a: fade_alpha, ..theme::palette().ink }
-                            ),
-                        )
+                        container(text(msg.clone()).size(theme::text_sm()).color(Color {
+                            a: fade_alpha,
+                            ..theme::palette().ink
+                        }))
                         .padding([6, 14])
                         .style(move |_theme: &iced::Theme| {
                             let p = theme::palette();
                             container::Style {
-                                background: Some(iced::Background::Color(
-                                    Color { a: base_alpha, ..p.surface },
-                                )),
+                                background: Some(iced::Background::Color(Color {
+                                    a: base_alpha,
+                                    ..p.surface
+                                })),
                                 border: iced::Border {
-                                    color: Color { a: base_alpha, ..p.rule },
+                                    color: Color {
+                                        a: base_alpha,
+                                        ..p.rule
+                                    },
                                     width: 1.0,
                                     radius: 6.0.into(),
                                 },
@@ -504,25 +487,42 @@ impl Dashboard {
                 let eased = animation::ease_out_cubic(progress);
 
                 // Icon — bold + gold glow when active (v9.2)
-                let icon_font = if is_active { icons::PHOSPHOR_BOLD } else { icons::PHOSPHOR };
+                let icon_font = if is_active {
+                    icons::PHOSPHOR_BOLD
+                } else {
+                    icons::PHOSPHOR
+                };
                 let p = theme::palette();
                 let icon_color = if is_active { p.gold } else { p.ink };
-                let icon_el = text(tab.icon().to_string())
-                    .font(icon_font)
-                    .size(theme::text_md())
-                    .color(icon_color);
+
+                let icon_el: Element<Message> = match tab.icon() {
+                    icons::IconData::Phosphor(c) => text(c.to_string())
+                        .font(icon_font)
+                        .size(theme::text_md())
+                        .color(icon_color)
+                        .into(),
+                    icons::IconData::Svg(bytes) => {
+                        iced::widget::svg(iced::widget::svg::Handle::from_memory(bytes))
+                            .width(Length::Fixed(18.0))
+                            .height(Length::Fixed(18.0))
+                            .style(move |_t: &iced::Theme, _s| iced::widget::svg::Style {
+                                color: Some(icon_color),
+                            })
+                            .into()
+                    }
+                };
 
                 // Active tab: gold icon + label + subtle sparkle shimmer.
                 // Hover: label + sparkle fade in.
                 let tab_content: Element<Message> = if is_active {
                     let label = text(tab.label())
                         .font(font::DISPLAY_BOLD)
-                        .size(16.0)  // slightly larger than text_sm (14) for active emphasis
+                        .size(16.0) // slightly larger than text_sm (14) for active emphasis
                         .color(p.gold);
                     // Persistent subtle shimmer on active tab (2 particles, low alpha)
                     let active_sparkle = Canvas::new(TabSparkle {
-                        alpha: 0.4,  // subtle persistent glow
-                        seed: idx as u32 + 100,  // offset seed from hover sparkle
+                        alpha: 0.4,             // subtle persistent glow
+                        seed: idx as u32 + 100, // offset seed from hover sparkle
                     })
                     .width(Length::Fixed(16.0))
                     .height(Length::Fixed(14.0));
@@ -536,7 +536,10 @@ impl Dashboard {
                     let label = text(tab.label())
                         .font(font::DISPLAY)
                         .size(theme::text_sm())
-                        .color(Color { a: label_alpha, ..p.ink });
+                        .color(Color {
+                            a: label_alpha,
+                            ..p.ink
+                        });
                     let sparkle_canvas = Canvas::new(TabSparkle {
                         alpha: sparkle_alpha,
                         seed: idx as u32,
@@ -555,7 +558,14 @@ impl Dashboard {
                 let (tab_bg, border_width, border_color) = if is_active {
                     (Color::TRANSPARENT, 2.0, p.gold)
                 } else if progress > 0.1 {
-                    (Color::TRANSPARENT, 1.0, Color { a: eased * 0.3, ..p.gold })
+                    (
+                        Color::TRANSPARENT,
+                        1.0,
+                        Color {
+                            a: eased * 0.3,
+                            ..p.gold
+                        },
+                    )
                 } else {
                     (Color::TRANSPARENT, 0.0, Color::TRANSPARENT)
                 };
@@ -570,8 +580,10 @@ impl Dashboard {
                                 color: border_color,
                                 width: border_width,
                                 radius: iced::border::Radius {
-                                    top_left: 5.0, top_right: 5.0,
-                                    bottom_right: 0.0, bottom_left: 0.0,
+                                    top_left: 5.0,
+                                    top_right: 5.0,
+                                    bottom_right: 0.0,
+                                    bottom_left: 0.0,
                                 }, // bookmark: rounded top, flat bottom
                             },
                             ..Default::default()
@@ -584,14 +596,14 @@ impl Dashboard {
                 let clickable = button(styled_tab)
                     .on_press(Message::TabSelected(tab))
                     .padding(0)
-                    .style(|_theme: &iced::Theme, _status| {
-                        iced::widget::button::Style {
+                    .style(
+                        |_theme: &iced::Theme, _status| iced::widget::button::Style {
                             background: None,
                             border: iced::Border::default(),
                             text_color: Color::TRANSPARENT,
                             ..Default::default()
-                        }
-                    });
+                        },
+                    );
 
                 let hoverable: Element<Message> = mouse_area(clickable)
                     .on_enter(Message::TabHoverEnter(tab))
@@ -633,10 +645,8 @@ impl Dashboard {
         // a single deque-driven pill row. Fetch progress, Lagrange
         // alerts, transit events, errors, success — all render here.
         // The page header layout never reflows on emit.
-        let pill_stack = crate::notifications::render_pill_stack(
-            &self.notifications,
-            self.shader_time,
-        );
+        let pill_stack =
+            crate::notifications::render_pill_stack(&self.notifications, self.shader_time);
 
         // ── v12.2.4 + v13.0.C2 + v13.1.4b — Bell button.
         //   v13.1.4b: Switched from broken Phosphor BELL codepoint to a
@@ -652,30 +662,49 @@ impl Dashboard {
         let bell_color = if active_count > 0 {
             p_bell.gold
         } else if total_count > 0 {
-            Color { a: 0.85, ..p_bell.gold }
+            Color {
+                a: 0.85,
+                ..p_bell.gold
+            }
         } else {
-            Color { a: 0.55, ..p_bell.gold }
+            Color {
+                a: 0.55,
+                ..p_bell.gold
+            }
         };
         let bell_canvas: Element<'_, Message> = Canvas::new(BellIcon {
-            time:         self.shader_time,
+            time: self.shader_time,
             active_count: active_count as u32,
-            color:        bell_color,
+            color: bell_color,
         })
         .width(Length::Fixed(22.0))
         .height(Length::Fixed(22.0))
         .into();
         let bell_glyph: Element<'_, Message> = if total_count > 0 {
             let badge_color = if active_count > 0 {
-                Color { r: 1.0, g: 0.85, b: 0.45, a: 1.0 }
+                Color {
+                    r: 1.0,
+                    g: 0.85,
+                    b: 0.45,
+                    a: 1.0,
+                }
             } else {
-                Color { a: 0.65, ..p_bell.gold }
+                Color {
+                    a: 0.65,
+                    ..p_bell.gold
+                }
             };
             row![
                 bell_canvas,
                 container(
                     text(format!("{}", total_count.min(99)))
                         .size(10.0)
-                        .color(Color { r: 0.10, g: 0.08, b: 0.06, a: 1.0 })
+                        .color(Color {
+                            r: 0.10,
+                            g: 0.08,
+                            b: 0.06,
+                            a: 1.0
+                        })
                         .font(font::BODY_BOLD),
                 )
                 .padding([1, 5])
@@ -700,7 +729,9 @@ impl Dashboard {
             .style(|_t: &iced::Theme, status: button::Status| {
                 let p = theme::palette();
                 let bg = match status {
-                    button::Status::Hovered | button::Status::Pressed => Color { a: 0.18, ..p.gold },
+                    button::Status::Hovered | button::Status::Pressed => {
+                        Color { a: 0.18, ..p.gold }
+                    }
                     _ => Color::TRANSPARENT,
                 };
                 button::Style {
@@ -712,9 +743,29 @@ impl Dashboard {
                 }
             });
 
+        // Web-style top nav bar
+        let brand_logo = row![
+            iced::widget::svg(iced::widget::svg::Handle::from_memory(
+                icons::DIVINESHEAF_SVG
+            ))
+            .width(Length::Fixed(24.0))
+            .height(Length::Fixed(24.0))
+            .style(move |_t: &iced::Theme, _s| iced::widget::svg::Style {
+                color: Some(theme::palette().gold)
+            }),
+            text("Nisaba")
+                .font(font::DISPLAY_BOLD)
+                .size(22.0)
+                .color(theme::palette().gold)
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center);
+
         let full_strip = row![
-            tab_row,
+            brand_logo,
             Space::new().width(Length::Fill),
+            tab_row,
+            Space::new().width(Length::Fixed(32.0)),
             pill_stack,
             Space::new().width(Length::Fixed(6.0)),
             bell_btn,
@@ -723,21 +774,25 @@ impl Dashboard {
         ]
         .align_y(Alignment::Center);
 
-        // v13.1.3 — Tab-strip-specific right padding addressing the
-        // gutter overlap. Iced 0.14's scrollable overlays the scrollbar
-        // on top of page content (~12px wide). User v96 review:
-        // "icons are falling under that particular spot." Adding 16px
-        // right padding to the tab strip specifically pushes the
-        // bell/gear buttons clear of the scrollbar overlay regardless
-        // of font scale, while leaving page_content's 20px gutter
-        // for tab content layout.
         container(full_strip)
             .width(Length::Fill)
             .padding(iced::Padding {
-                top: 0.0,
-                right: 16.0,
-                bottom: 0.0,
-                left: theme::SPACE_XS,
+                top: 16.0,
+                right: 24.0,
+                bottom: 16.0,
+                left: 24.0,
+            })
+            .style(move |_t: &iced::Theme| {
+                let p = theme::palette();
+                container::Style {
+                    background: Some(iced::Background::Color(p.surface)),
+                    border: iced::Border {
+                        color: p.rule,
+                        width: 1.0, // bottom border
+                        radius: 0.0.into(),
+                    },
+                    ..Default::default()
+                }
             })
             .into()
     }

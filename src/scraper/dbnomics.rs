@@ -27,7 +27,12 @@ const DBNOMICS_SERIES: &[(&str, &str, &str, &str)] = &[
     // IMF World Economic Outlook — US real GDP growth forecast
     ("IMF", "WEO:2024-10", "USA.NGDP_RPCH", "US GDP Growth (IMF)"),
     // Eurostat HICP — Eurozone headline inflation (annual rate)
-    ("Eurostat", "prc_hicp_manr", "M.RCH_A.CP00.EA", "Eurozone CPI YoY"),
+    (
+        "Eurostat",
+        "prc_hicp_manr",
+        "M.RCH_A.CP00.EA",
+        "Eurozone CPI YoY",
+    ),
     // OECD Composite Leading Indicator — US
     ("OECD", "MEI_CLI", "LOLITOAA.USA.M", "OECD CLI (US)"),
     // BIS total credit to private non-financial sector — US (% of GDP)
@@ -62,26 +67,32 @@ struct DbnDoc {
 // Public entry point
 // ---------------------------------------------------------------------------
 
-pub async fn fetch_all_dbnomics(
-    pool: Arc<sqlx::PgPool>,
-    client: Arc<reqwest::Client>,
-) {
+pub async fn fetch_all_dbnomics(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) {
     for &(provider, dataset, series_code, label) in DBNOMICS_SERIES {
         match fetch_dbn_series(provider, dataset, series_code, label, &pool, &client).await {
             Ok(n) => {
                 println!("[DBnomics] {label}: {n} new observations");
                 crate::log_fetch(
-                    &pool, "dbnomics", None,
-                    &format!("{provider}/{dataset}/{series_code}"), "ok", None,
-                ).await;
+                    &pool,
+                    "dbnomics",
+                    None,
+                    &format!("{provider}/{dataset}/{series_code}"),
+                    "ok",
+                    None,
+                )
+                .await;
             }
             Err(e) => {
                 eprintln!("[DBnomics] {label} error (skipping): {e:#}");
                 crate::log_fetch(
-                    &pool, "dbnomics", None,
-                    &format!("{provider}/{dataset}/{series_code}"), "error",
+                    &pool,
+                    "dbnomics",
+                    None,
+                    &format!("{provider}/{dataset}/{series_code}"),
+                    "error",
                     Some(&e.to_string()),
-                ).await;
+                )
+                .await;
             }
         }
     }
@@ -105,7 +116,10 @@ async fn fetch_dbn_series(
          ?observations=1&format=json"
     );
 
-    let resp = client.get(&url).send().await
+    let resp = client
+        .get(&url)
+        .send()
+        .await
         .context("DBnomics request failed")?;
 
     if !resp.status().is_success() {
@@ -114,25 +128,28 @@ async fn fetch_dbn_series(
         anyhow::bail!("DBnomics returned HTTP {status}: {body_text}");
     }
 
-    let body: DbnResponse = resp.json().await
+    let body: DbnResponse = resp
+        .json()
+        .await
         .context("Failed to parse DBnomics response")?;
 
-    let docs = body.series
+    let docs = body
+        .series
         .and_then(|s| s.docs.into_iter().next())
         .context("No series data returned from DBnomics")?;
 
     let series_id = format!("DBNOMICS:{provider}/{dataset}/{series_code}");
-    let series_name = docs.series_name
-        .unwrap_or_else(|| label.to_string());
+    let series_name = docs.series_name.unwrap_or_else(|| label.to_string());
 
     let mut inserted = 0u64;
 
     for (period_str, val) in docs.period.iter().zip(docs.value.iter()) {
         // Parse the value — skip nulls and "NA"
         let numeric_value = match val {
-            serde_json::Value::Number(n) => {
-                n.as_f64().map(|f| rust_decimal::Decimal::try_from(f).ok()).flatten()
-            }
+            serde_json::Value::Number(n) => n
+                .as_f64()
+                .map(|f| rust_decimal::Decimal::try_from(f).ok())
+                .flatten(),
             serde_json::Value::String(s) if s == "NA" || s == "nan" => None,
             serde_json::Value::Null => None,
             serde_json::Value::String(s) => s.parse::<rust_decimal::Decimal>().ok(),

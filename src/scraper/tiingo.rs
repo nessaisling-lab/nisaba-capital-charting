@@ -38,11 +38,11 @@ fn five_years_ago() -> NaiveDate {
 #[derive(Debug, Deserialize)]
 struct TiingoPriceRow {
     // "2024-01-02T00:00:00+00:00"
-    date:   String,
-    open:   Option<Decimal>,
-    high:   Option<Decimal>,
-    low:    Option<Decimal>,
-    close:  Option<Decimal>,
+    date: String,
+    open: Option<Decimal>,
+    high: Option<Decimal>,
+    low: Option<Decimal>,
+    close: Option<Decimal>,
     volume: Option<i64>,
 }
 
@@ -112,7 +112,7 @@ pub async fn fetch_all_prices_tiingo(
     );
 
     let mut total_rows = 0u64;
-    let mut errors     = 0usize;
+    let mut errors = 0usize;
 
     for ticker in &tickers {
         // Find the day after the latest stored price, or fall back to 5 years ago
@@ -147,17 +147,27 @@ pub async fn fetch_all_prices_tiingo(
                     // the next run will account for calls already logged.
                     eprintln!("[Tiingo] 429 rate-limit hit — stopping run early. Remaining tickers will be fetched tomorrow.");
                     crate::log_fetch(
-                        pool.as_ref(), "tiingo", Some(ticker), "price", "rate_limit",
+                        pool.as_ref(),
+                        "tiingo",
+                        Some(ticker),
+                        "price",
+                        "rate_limit",
                         Some("429 Too Many Requests — run stopped early"),
-                    ).await;
+                    )
+                    .await;
                     break;
                 }
                 errors += 1;
                 eprintln!("[Tiingo] {ticker}: {e:#}");
                 crate::log_fetch(
-                    pool.as_ref(), "tiingo", Some(ticker), "price", "error",
+                    pool.as_ref(),
+                    "tiingo",
+                    Some(ticker),
+                    "price",
+                    "error",
                     Some(&msg),
-                ).await;
+                )
+                .await;
             }
         }
 
@@ -208,7 +218,9 @@ async fn fetch_and_store(
         anyhow::bail!("Tiingo HTTP {}", resp.status());
     }
 
-    let rows: Vec<TiingoPriceRow> = resp.json().await
+    let rows: Vec<TiingoPriceRow> = resp
+        .json()
+        .await
         .context("Failed to parse Tiingo price response")?;
 
     let mut inserted = 0u64;
@@ -217,20 +229,37 @@ async fn fetch_and_store(
         // Tiingo date: "2024-01-02T00:00:00+00:00" — take first 10 chars
         let date_part = &row.date[..row.date.len().min(10)];
         let date = match date_part.parse::<NaiveDate>() {
-            Ok(d)  => d,
+            Ok(d) => d,
             Err(_) => continue,
         };
 
-        let open   = match row.open   { Some(v) => v, None => continue };
-        let high   = match row.high   { Some(v) => v, None => continue };
-        let low    = match row.low    { Some(v) => v, None => continue };
-        let close  = match row.close  { Some(v) => v, None => continue };
+        let open = match row.open {
+            Some(v) => v,
+            None => continue,
+        };
+        let high = match row.high {
+            Some(v) => v,
+            None => continue,
+        };
+        let low = match row.low {
+            Some(v) => v,
+            None => continue,
+        };
+        let close = match row.close {
+            Some(v) => v,
+            None => continue,
+        };
         let volume = row.volume.unwrap_or(0);
 
         let result = sqlx::query(
             "INSERT INTO price_data (ticker, date, open, high, low, close, volume) \
              VALUES ($1, $2, $3, $4, $5, $6, $7) \
-             ON CONFLICT (ticker, date) DO NOTHING",
+             ON CONFLICT (ticker, date) DO UPDATE SET \
+             open = EXCLUDED.open, \
+             high = EXCLUDED.high, \
+             low = EXCLUDED.low, \
+             close = EXCLUDED.close, \
+             volume = EXCLUDED.volume",
         )
         .bind(ticker)
         .bind(date)

@@ -3,11 +3,11 @@
 use iced::widget::{button, column, container, image, row, text, Space};
 use iced::{Alignment, Color, Element, Length};
 
+use super::shared::{editorial_heading, gutter_scroll};
 use crate::font;
 use crate::icons;
 use crate::state::{Dashboard, Message};
 use crate::theme;
-use super::shared::{card, eyebrow, gutter_scroll};
 
 impl Dashboard {
     pub(crate) fn view_encyclopedia(&self) -> Element<'_, Message> {
@@ -115,12 +115,12 @@ impl Dashboard {
             .into(),
         };
 
-        let main = card(column![
-            eyebrow("ENCYCLOPEDIA"),
-            Space::new().height(Length::Fixed(theme::SPACE_XS)),
+        let main = column![
+            editorial_heading("Encyclopedia"),
+            Space::new().height(Length::Fixed(theme::SPACE_SM)),
             body,
         ]
-        .spacing(4));
+        .spacing(4);
 
         container(gutter_scroll(main, 600.0))
             .width(Length::Fill)

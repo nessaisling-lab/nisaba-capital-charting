@@ -12,30 +12,30 @@ use super::ephemeris::Planet;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AspectType {
     // Major aspects (classical)
-    Conjunction,     //   0°
-    Sextile,         //  60°
-    Square,          //  90°
-    Trine,           // 120°
-    Opposition,      // 180°
+    Conjunction, //   0°
+    Sextile,     //  60°
+    Square,      //  90°
+    Trine,       // 120°
+    Opposition,  // 180°
     // Minor aspects (v2.0.2)
-    SemiSextile,     //  30°  — mild opportunity, slight growth
-    SemiSquare,      //  45°  — internal friction, tension
-    Quincunx,        // 150°  — adjustment required, uncomfortable growth
-    Sesquiquadrate,  // 135°  — agitation, external pressure
+    SemiSextile,    //  30°  — mild opportunity, slight growth
+    SemiSquare,     //  45°  — internal friction, tension
+    Quincunx,       // 150°  — adjustment required, uncomfortable growth
+    Sesquiquadrate, // 135°  — agitation, external pressure
 }
 
 impl AspectType {
     pub fn angle(self) -> f64 {
         match self {
-            AspectType::Conjunction    =>   0.0,
-            AspectType::SemiSextile    =>  30.0,
-            AspectType::SemiSquare     =>  45.0,
-            AspectType::Sextile        =>  60.0,
-            AspectType::Square         =>  90.0,
-            AspectType::Trine          => 120.0,
+            AspectType::Conjunction => 0.0,
+            AspectType::SemiSextile => 30.0,
+            AspectType::SemiSquare => 45.0,
+            AspectType::Sextile => 60.0,
+            AspectType::Square => 90.0,
+            AspectType::Trine => 120.0,
             AspectType::Sesquiquadrate => 135.0,
-            AspectType::Quincunx       => 150.0,
-            AspectType::Opposition     => 180.0,
+            AspectType::Quincunx => 150.0,
+            AspectType::Opposition => 180.0,
         }
     }
 
@@ -43,51 +43,55 @@ impl AspectType {
         match self {
             // Major aspects: wider orbs (well-established in tradition)
             AspectType::Conjunction => 8.0,
-            AspectType::Sextile     => 6.0,
-            AspectType::Square      => 8.0,
-            AspectType::Trine       => 8.0,
-            AspectType::Opposition  => 8.0,
+            AspectType::Sextile => 6.0,
+            AspectType::Square => 8.0,
+            AspectType::Trine => 8.0,
+            AspectType::Opposition => 8.0,
             // Minor aspects: tighter orbs (subtler energies, need precision)
-            AspectType::SemiSextile    => 2.0,
-            AspectType::SemiSquare     => 2.0,
-            AspectType::Quincunx       => 3.0,
+            AspectType::SemiSextile => 2.0,
+            AspectType::SemiSquare => 2.0,
+            AspectType::Quincunx => 3.0,
             AspectType::Sesquiquadrate => 2.0,
         }
     }
 
     pub fn name(self) -> &'static str {
         match self {
-            AspectType::Conjunction    => "Conjunction",
-            AspectType::SemiSextile    => "SemiSextile",
-            AspectType::SemiSquare     => "SemiSquare",
-            AspectType::Sextile        => "Sextile",
-            AspectType::Square         => "Square",
-            AspectType::Trine          => "Trine",
+            AspectType::Conjunction => "Conjunction",
+            AspectType::SemiSextile => "SemiSextile",
+            AspectType::SemiSquare => "SemiSquare",
+            AspectType::Sextile => "Sextile",
+            AspectType::Square => "Square",
+            AspectType::Trine => "Trine",
             AspectType::Sesquiquadrate => "Sesquiquadrate",
-            AspectType::Quincunx       => "Quincunx",
-            AspectType::Opposition     => "Opposition",
+            AspectType::Quincunx => "Quincunx",
+            AspectType::Opposition => "Opposition",
         }
     }
 
     pub fn symbol(self) -> &'static str {
         match self {
-            AspectType::Conjunction    => "☌",
-            AspectType::SemiSextile    => "⚺",
-            AspectType::SemiSquare     => "∠",
-            AspectType::Sextile        => "⚹",
-            AspectType::Square         => "□",
-            AspectType::Trine          => "△",
+            AspectType::Conjunction => "☌",
+            AspectType::SemiSextile => "⚺",
+            AspectType::SemiSquare => "∠",
+            AspectType::Sextile => "⚹",
+            AspectType::Square => "□",
+            AspectType::Trine => "△",
             AspectType::Sesquiquadrate => "⚼",
-            AspectType::Quincunx       => "⚻",
-            AspectType::Opposition     => "☍",
+            AspectType::Quincunx => "⚻",
+            AspectType::Opposition => "☍",
         }
     }
 
     /// Whether this is a major (classical) or minor aspect.
     pub fn is_major(self) -> bool {
-        matches!(self,
-            AspectType::Conjunction | AspectType::Sextile | AspectType::Square |
-            AspectType::Trine | AspectType::Opposition
+        matches!(
+            self,
+            AspectType::Conjunction
+                | AspectType::Sextile
+                | AspectType::Square
+                | AspectType::Trine
+                | AspectType::Opposition
         )
     }
 
@@ -113,18 +117,18 @@ impl AspectType {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PlanetNature {
-    Benefic,   // Jupiter, Venus — naturally positive
-    Malefic,   // Saturn, Pluto, Mars — naturally challenging
-    Neutral,   // everything else — context-dependent
+    Benefic, // Jupiter, Venus — naturally positive
+    Malefic, // Saturn, Pluto, Mars — naturally challenging
+    Neutral, // everything else — context-dependent
 }
 
 pub fn planet_nature(p: Planet) -> PlanetNature {
     match p {
-        Planet::Jupiter | Planet::Venus                       => PlanetNature::Benefic,
-        Planet::Saturn  | Planet::Pluto | Planet::Mars        => PlanetNature::Malefic,
+        Planet::Jupiter | Planet::Venus => PlanetNature::Benefic,
+        Planet::Saturn | Planet::Pluto | Planet::Mars => PlanetNature::Malefic,
         // Nodes and Chiron are neutral: their effect depends on what they aspect
         Planet::NorthNode | Planet::SouthNode | Planet::Chiron => PlanetNature::Neutral,
-        _                                                      => PlanetNature::Neutral,
+        _ => PlanetNature::Neutral,
     }
 }
 
@@ -132,14 +136,16 @@ pub fn planet_nature(p: Planet) -> PlanetNature {
 pub fn aspect_nature(a: AspectType) -> i8 {
     match a {
         // Harmonious: flow, ease, opportunity
-        AspectType::Trine | AspectType::Sextile | AspectType::SemiSextile =>  1,
+        AspectType::Trine | AspectType::Sextile | AspectType::SemiSextile => 1,
         // Challenging: tension, pressure, forced growth
-        AspectType::Square | AspectType::Opposition |
-        AspectType::SemiSquare | AspectType::Sesquiquadrate              => -1,
+        AspectType::Square
+        | AspectType::Opposition
+        | AspectType::SemiSquare
+        | AspectType::Sesquiquadrate => -1,
         // Neutral: depends on participating planets
-        AspectType::Conjunction                                          =>  0,
+        AspectType::Conjunction => 0,
         // Quincunx: stressful adjustment (coded as mildly challenging)
-        AspectType::Quincunx                                             => -1,
+        AspectType::Quincunx => -1,
     }
 }
 
@@ -150,7 +156,9 @@ pub fn aspect_nature(a: AspectType) -> i8 {
 /// Angular separation between two longitudes, normalized to [0, 180].
 fn angular_separation(lon_a: f64, lon_b: f64) -> f64 {
     let mut diff = (lon_a - lon_b).abs() % 360.0;
-    if diff > 180.0 { diff = 360.0 - diff; }
+    if diff > 180.0 {
+        diff = 360.0 - diff;
+    }
     diff
 }
 
@@ -192,7 +200,12 @@ pub fn find_aspect(transit_lon: f64, natal_lon: f64) -> Option<(AspectType, f64)
 ///
 /// Returns `true` if applying, `false` if separating. If speed is unknown, defaults
 /// to applying (conservative: don't discount the aspect).
-pub fn is_applying(transit_lon: f64, natal_lon: f64, transit_speed: Option<f64>, aspect_angle: f64) -> bool {
+pub fn is_applying(
+    transit_lon: f64,
+    natal_lon: f64,
+    transit_speed: Option<f64>,
+    aspect_angle: f64,
+) -> bool {
     let speed = match transit_speed {
         Some(s) => s,
         None => return true, // unknown speed, assume applying (conservative)
@@ -241,45 +254,45 @@ pub enum DignityState {
 pub fn planetary_dignity(planet: Planet, sign: &str) -> DignityState {
     match (planet, sign) {
         // Sun
-        (Planet::Sun, "Leo")         => DignityState::Domicile,
-        (Planet::Sun, "Aries")       => DignityState::Exaltation,
-        (Planet::Sun, "Aquarius")    => DignityState::Detriment,
-        (Planet::Sun, "Libra")       => DignityState::Fall,
+        (Planet::Sun, "Leo") => DignityState::Domicile,
+        (Planet::Sun, "Aries") => DignityState::Exaltation,
+        (Planet::Sun, "Aquarius") => DignityState::Detriment,
+        (Planet::Sun, "Libra") => DignityState::Fall,
         // Moon
-        (Planet::Moon, "Cancer")     => DignityState::Domicile,
-        (Planet::Moon, "Taurus")     => DignityState::Exaltation,
-        (Planet::Moon, "Capricorn")  => DignityState::Detriment,
-        (Planet::Moon, "Scorpio")    => DignityState::Fall,
+        (Planet::Moon, "Cancer") => DignityState::Domicile,
+        (Planet::Moon, "Taurus") => DignityState::Exaltation,
+        (Planet::Moon, "Capricorn") => DignityState::Detriment,
+        (Planet::Moon, "Scorpio") => DignityState::Fall,
         // Mercury
-        (Planet::Mercury, "Gemini")  => DignityState::Domicile,
-        (Planet::Mercury, "Virgo")   => DignityState::Domicile,  // Mercury rules both
+        (Planet::Mercury, "Gemini") => DignityState::Domicile,
+        (Planet::Mercury, "Virgo") => DignityState::Domicile, // Mercury rules both
         (Planet::Mercury, "Sagittarius") => DignityState::Detriment,
-        (Planet::Mercury, "Pisces")  => DignityState::Fall,
+        (Planet::Mercury, "Pisces") => DignityState::Fall,
         // Venus
-        (Planet::Venus, "Taurus")    => DignityState::Domicile,
-        (Planet::Venus, "Libra")     => DignityState::Domicile,  // Venus rules both
-        (Planet::Venus, "Pisces")    => DignityState::Exaltation,
-        (Planet::Venus, "Aries")     => DignityState::Detriment,
-        (Planet::Venus, "Scorpio")   => DignityState::Detriment,
-        (Planet::Venus, "Virgo")     => DignityState::Fall,
+        (Planet::Venus, "Taurus") => DignityState::Domicile,
+        (Planet::Venus, "Libra") => DignityState::Domicile, // Venus rules both
+        (Planet::Venus, "Pisces") => DignityState::Exaltation,
+        (Planet::Venus, "Aries") => DignityState::Detriment,
+        (Planet::Venus, "Scorpio") => DignityState::Detriment,
+        (Planet::Venus, "Virgo") => DignityState::Fall,
         // Mars
-        (Planet::Mars, "Aries")      => DignityState::Domicile,
-        (Planet::Mars, "Scorpio")    => DignityState::Domicile,  // Mars rules both
-        (Planet::Mars, "Capricorn")  => DignityState::Exaltation,
-        (Planet::Mars, "Taurus")     => DignityState::Detriment,
-        (Planet::Mars, "Libra")      => DignityState::Detriment,
-        (Planet::Mars, "Cancer")     => DignityState::Fall,
+        (Planet::Mars, "Aries") => DignityState::Domicile,
+        (Planet::Mars, "Scorpio") => DignityState::Domicile, // Mars rules both
+        (Planet::Mars, "Capricorn") => DignityState::Exaltation,
+        (Planet::Mars, "Taurus") => DignityState::Detriment,
+        (Planet::Mars, "Libra") => DignityState::Detriment,
+        (Planet::Mars, "Cancer") => DignityState::Fall,
         // Jupiter
         (Planet::Jupiter, "Sagittarius") => DignityState::Domicile,
-        (Planet::Jupiter, "Cancer")      => DignityState::Exaltation,
-        (Planet::Jupiter, "Gemini")      => DignityState::Detriment,
-        (Planet::Jupiter, "Capricorn")   => DignityState::Fall,
+        (Planet::Jupiter, "Cancer") => DignityState::Exaltation,
+        (Planet::Jupiter, "Gemini") => DignityState::Detriment,
+        (Planet::Jupiter, "Capricorn") => DignityState::Fall,
         // Saturn
-        (Planet::Saturn, "Capricorn")    => DignityState::Domicile,
-        (Planet::Saturn, "Aquarius")     => DignityState::Domicile,  // traditional co-ruler
-        (Planet::Saturn, "Libra")        => DignityState::Exaltation,
-        (Planet::Saturn, "Cancer")       => DignityState::Detriment,
-        (Planet::Saturn, "Aries")        => DignityState::Fall,
+        (Planet::Saturn, "Capricorn") => DignityState::Domicile,
+        (Planet::Saturn, "Aquarius") => DignityState::Domicile, // traditional co-ruler
+        (Planet::Saturn, "Libra") => DignityState::Exaltation,
+        (Planet::Saturn, "Cancer") => DignityState::Detriment,
+        (Planet::Saturn, "Aries") => DignityState::Fall,
         // Outer planets and nodes: no traditional dignity (Peregrine everywhere)
         _ => DignityState::Peregrine,
     }
@@ -289,8 +302,8 @@ pub fn planetary_dignity(planet: Planet, sign: &str) -> DignityState {
 pub fn dignity_modifier(state: DignityState) -> f64 {
     match state {
         DignityState::Domicile | DignityState::Exaltation => 1.20,
-        DignityState::Detriment | DignityState::Fall      => 0.80,
-        DignityState::Peregrine                            => 1.00,
+        DignityState::Detriment | DignityState::Fall => 0.80,
+        DignityState::Peregrine => 1.00,
     }
 }
 
@@ -307,11 +320,11 @@ pub fn dignity_modifier(state: DignityState) -> f64 {
 /// depends on what they aspect.
 pub fn body_weight(planet: Planet) -> f64 {
     match planet {
-        Planet::Sun     | Planet::Moon                                => 1.5,
-        Planet::Jupiter | Planet::Saturn                              => 1.3,
-        Planet::Uranus  | Planet::Neptune | Planet::Pluto             => 1.4,
-        Planet::Mercury | Planet::Venus   | Planet::Mars              => 1.0,
-        Planet::NorthNode | Planet::SouthNode | Planet::Chiron        => 0.8,
+        Planet::Sun | Planet::Moon => 1.5,
+        Planet::Jupiter | Planet::Saturn => 1.3,
+        Planet::Uranus | Planet::Neptune | Planet::Pluto => 1.4,
+        Planet::Mercury | Planet::Venus | Planet::Mars => 1.0,
+        Planet::NorthNode | Planet::SouthNode | Planet::Chiron => 0.8,
     }
 }
 
@@ -329,7 +342,11 @@ pub fn body_weight(planet: Planet) -> f64 {
 pub fn mutual_reception_bonus(p1: Planet, sign1: &str, p2: Planet, sign2: &str) -> f64 {
     let p1_in_p2_domicile = matches!(planetary_dignity(p1, sign2), DignityState::Domicile);
     let p2_in_p1_domicile = matches!(planetary_dignity(p2, sign1), DignityState::Domicile);
-    if p1_in_p2_domicile && p2_in_p1_domicile { 1.15 } else { 1.0 }
+    if p1_in_p2_domicile && p2_in_p1_domicile {
+        1.15
+    } else {
+        1.0
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -350,41 +367,47 @@ pub fn out_of_sign_modifier(lon_a: f64, lon_b: f64, aspect: AspectType) -> f64 {
     let sign_a = sign_idx(lon_a);
     let sign_b = sign_idx(lon_b);
     let mut sign_diff = (sign_a - sign_b).abs() % 12;
-    if sign_diff > 6 { sign_diff = 12 - sign_diff; }
+    if sign_diff > 6 {
+        sign_diff = 12 - sign_diff;
+    }
 
     let expected = match aspect {
-        AspectType::Conjunction    => 0,
-        AspectType::SemiSextile    => 1,
-        AspectType::Sextile        => 2,
-        AspectType::Square         => 3,
-        AspectType::Trine          => 4,
-        AspectType::Quincunx       => 5,
-        AspectType::Opposition     => 6,
+        AspectType::Conjunction => 0,
+        AspectType::SemiSextile => 1,
+        AspectType::Sextile => 2,
+        AspectType::Square => 3,
+        AspectType::Trine => 4,
+        AspectType::Quincunx => 5,
+        AspectType::Opposition => 6,
         // Minor aspects without integer sign distance — treat as in-sign
         AspectType::SemiSquare | AspectType::Sesquiquadrate => return 1.0,
     };
 
-    if sign_diff == expected { 1.0 } else { 0.75 }
+    if sign_diff == expected {
+        1.0
+    } else {
+        0.75
+    }
 }
 
 impl DignityState {
     pub fn name(self) -> &'static str {
         match self {
-            DignityState::Domicile   => "Domicile",
+            DignityState::Domicile => "Domicile",
             DignityState::Exaltation => "Exalted",
-            DignityState::Detriment  => "Detriment",
-            DignityState::Fall       => "Fall",
-            DignityState::Peregrine  => "Peregrine",
+            DignityState::Detriment => "Detriment",
+            DignityState::Fall => "Fall",
+            DignityState::Peregrine => "Peregrine",
         }
     }
 
     pub fn symbol(self) -> &'static str {
         match self {
-            DignityState::Domicile   => "+",
+            DignityState::Domicile => "+",
             DignityState::Exaltation => "+",
-            DignityState::Detriment  => "-",
-            DignityState::Fall       => "-",
-            DignityState::Peregrine  => "",
+            DignityState::Detriment => "-",
+            DignityState::Fall => "-",
+            DignityState::Peregrine => "",
         }
     }
 }
@@ -415,8 +438,17 @@ pub fn score_aspect_full(
     transit_speed: Option<f64>,
     transit_sign: Option<&str>,
 ) -> f32 {
-    score_aspect_v2(transit, natal, aspect, orb, transit_speed, transit_sign,
-        None, None, None)
+    score_aspect_v2(
+        transit,
+        natal,
+        aspect,
+        orb,
+        transit_speed,
+        transit_sign,
+        None,
+        None,
+        None,
+    )
 }
 
 /// Wave 6.B2 — full scoring with body weighting, out-of-sign penalty,
@@ -432,12 +464,12 @@ pub fn score_aspect_v2(
     transit_speed: Option<f64>,
     transit_sign: Option<&str>,
     transit_lon: Option<f64>,
-    natal_lon:   Option<f64>,
-    natal_sign:  Option<&str>,
+    natal_lon: Option<f64>,
+    natal_sign: Option<&str>,
 ) -> f32 {
     let transit_nature = planet_nature(transit);
-    let natal_nature   = planet_nature(natal);
-    let aspect_dir     = aspect_nature(aspect);
+    let natal_nature = planet_nature(natal);
+    let aspect_dir = aspect_nature(aspect);
 
     // Base magnitude before direction
     let base: f64 = match (transit_nature, natal_nature) {
@@ -454,13 +486,11 @@ pub fn score_aspect_v2(
 
     // Direction: conjunction depends on planet natures
     let direction: f64 = match aspect {
-        AspectType::Conjunction => {
-            match (transit_nature, natal_nature) {
-                (PlanetNature::Benefic, _) | (_, PlanetNature::Benefic) =>  1.0,
-                (PlanetNature::Malefic, _) | (_, PlanetNature::Malefic) => -1.0,
-                _ => 0.5,
-            }
-        }
+        AspectType::Conjunction => match (transit_nature, natal_nature) {
+            (PlanetNature::Benefic, _) | (_, PlanetNature::Benefic) => 1.0,
+            (PlanetNature::Malefic, _) | (_, PlanetNature::Malefic) => -1.0,
+            _ => 0.5,
+        },
         _ => aspect_dir as f64,
     };
 
@@ -472,7 +502,9 @@ pub fn score_aspect_v2(
     let minor_mod = if aspect.is_major() { 1.0 } else { 0.5 };
 
     // Applying/separating placeholder — handled by caller in compute_transit_score
-    let apply_mod = match transit_speed { Some(_) | None => 1.0 };
+    let apply_mod = match transit_speed {
+        Some(_) | None => 1.0,
+    };
 
     // Dignity modifier for the transit planet
     let dig_mod = match transit_sign {
@@ -495,8 +527,8 @@ pub fn score_aspect_v2(
         _ => 1.0,
     };
 
-    (base * direction * orb_mod * minor_mod * apply_mod * dig_mod
-        * weight_mod * oos_mod * mr_mod) as f32
+    (base * direction * orb_mod * minor_mod * apply_mod * dig_mod * weight_mod * oos_mod * mr_mod)
+        as f32
 }
 
 // ---------------------------------------------------------------------------
@@ -506,23 +538,27 @@ pub fn score_aspect_v2(
 #[derive(Debug, Clone)]
 pub struct ActiveAspect {
     pub transit_planet: Planet,
-    pub transit_sign:   String,
-    pub natal_planet:   Planet,
-    pub natal_sign:     String,
-    pub aspect:         AspectType,
-    pub orb:            f64,
-    pub score_delta:    f32,
+    pub transit_sign: String,
+    pub natal_planet: Planet,
+    pub natal_sign: String,
+    pub aspect: AspectType,
+    pub orb: f64,
+    pub score_delta: f32,
     /// Whether the transit is applying (moving toward exact) or separating.
-    pub applying:       bool,
+    pub applying: bool,
     /// Transit planet's essential dignity in its current sign.
-    pub dignity:        DignityState,
+    pub dignity: DignityState,
 }
 
 impl ActiveAspect {
     pub fn effect_label(&self) -> &'static str {
-        if self.score_delta > 4.0      { "Favorable" }
-        else if self.score_delta < -4.0 { "Challenging" }
-        else                            { "Minor" }
+        if self.score_delta > 4.0 {
+            "Favorable"
+        } else if self.score_delta < -4.0 {
+            "Challenging"
+        } else {
+            "Minor"
+        }
     }
 }
 
@@ -533,12 +569,12 @@ impl ActiveAspect {
 /// Score modifier from current moon phase. Range: -8 to +8.
 pub fn moon_phase_modifier(phase_angle: f64) -> f32 {
     match phase_angle as u32 {
-        0..=29    =>  5.0,  // New Moon — initiation, fresh start
-        30..=149  =>  8.0,  // Waxing — building, growth energy
-        150..=209 => -5.0,  // Full Moon — peak, reversal risk
-        210..=329 => -8.0,  // Waning — declining, releasing
-        330..=359 => -3.0,  // Balsamic — endings, clearing
-        _         =>  0.0,
+        0..=29 => 5.0,     // New Moon — initiation, fresh start
+        30..=149 => 8.0,   // Waxing — building, growth energy
+        150..=209 => -5.0, // Full Moon — peak, reversal risk
+        210..=329 => -8.0, // Waning — declining, releasing
+        330..=359 => -3.0, // Balsamic — endings, clearing
+        _ => 0.0,
     }
 }
 
@@ -600,9 +636,12 @@ mod tests {
 
     #[test]
     fn test_orb_diminishes_score() {
-        let exact   = score_aspect(Planet::Jupiter, Planet::Sun, AspectType::Trine, 0.0);
-        let wide    = score_aspect(Planet::Jupiter, Planet::Sun, AspectType::Trine, 7.9);
-        assert!(exact.abs() > wide.abs(), "Wider orb should have smaller magnitude");
+        let exact = score_aspect(Planet::Jupiter, Planet::Sun, AspectType::Trine, 0.0);
+        let wide = score_aspect(Planet::Jupiter, Planet::Sun, AspectType::Trine, 7.9);
+        assert!(
+            exact.abs() > wide.abs(),
+            "Wider orb should have smaller magnitude"
+        );
     }
 
     // --- v2.0.2 new tests ---
@@ -642,11 +681,17 @@ mod tests {
         // Transit at 118° moving toward natal at 120° (trine with 0°) at +1°/day
         // The transit is approaching 120° (exact trine) so it's applying
         let applying = is_applying(118.0, 0.0, Some(1.0), 120.0);
-        assert!(applying, "Transit approaching exact aspect should be applying");
+        assert!(
+            applying,
+            "Transit approaching exact aspect should be applying"
+        );
 
         // Transit at 122° moving away from 120° at +1°/day = separating
         let separating = is_applying(122.0, 0.0, Some(1.0), 120.0);
-        assert!(!separating, "Transit moving away from exact should be separating");
+        assert!(
+            !separating,
+            "Transit moving away from exact should be separating"
+        );
     }
 
     #[test]
@@ -667,10 +712,20 @@ mod tests {
     fn test_dignity_affects_score() {
         // Venus in Pisces (exalted, +20%) vs Venus in Aries (detriment, -20%)
         let exalted = score_aspect_full(
-            Planet::Venus, Planet::Jupiter, AspectType::Trine, 0.0, None, Some("Pisces"),
+            Planet::Venus,
+            Planet::Jupiter,
+            AspectType::Trine,
+            0.0,
+            None,
+            Some("Pisces"),
         );
         let debilitated = score_aspect_full(
-            Planet::Venus, Planet::Jupiter, AspectType::Trine, 0.0, None, Some("Aries"),
+            Planet::Venus,
+            Planet::Jupiter,
+            AspectType::Trine,
+            0.0,
+            None,
+            Some("Aries"),
         );
         assert!(
             exalted.abs() > debilitated.abs(),
@@ -702,26 +757,48 @@ mod tests {
         // 29° Aries (sign 0) trine 1° Virgo (151°, sign 5): 122° angular sep (within
         // trine orb) but 5 signs apart, not 4 — out-of-sign.
         let mod_oos = out_of_sign_modifier(29.0, 151.0, AspectType::Trine);
-        assert!((mod_oos - 0.75).abs() < 0.01, "Expected 0.75 (out-of-sign), got {mod_oos}");
+        assert!(
+            (mod_oos - 0.75).abs() < 0.01,
+            "Expected 0.75 (out-of-sign), got {mod_oos}"
+        );
 
         // 5° Aries (sign 0) trine 5° Leo (125°, sign 4): exactly 4 signs apart = in-sign
         let mod_in = out_of_sign_modifier(5.0, 125.0, AspectType::Trine);
-        assert!((mod_in - 1.0).abs() < 0.01, "Expected 1.0 (in-sign), got {mod_in}");
+        assert!(
+            (mod_in - 1.0).abs() < 0.01,
+            "Expected 1.0 (in-sign), got {mod_in}"
+        );
     }
 
     #[test]
     fn test_v2_includes_body_weight() {
         // Same aspect, but Sun (1.5) vs Mercury (1.0) as natal — Sun should score higher
         let with_sun = score_aspect_v2(
-            Planet::Jupiter, Planet::Sun, AspectType::Trine, 0.0,
-            None, Some("Sagittarius"), None, None, None,
+            Planet::Jupiter,
+            Planet::Sun,
+            AspectType::Trine,
+            0.0,
+            None,
+            Some("Sagittarius"),
+            None,
+            None,
+            None,
         );
         let with_merc = score_aspect_v2(
-            Planet::Jupiter, Planet::Mercury, AspectType::Trine, 0.0,
-            None, Some("Sagittarius"), None, None, None,
+            Planet::Jupiter,
+            Planet::Mercury,
+            AspectType::Trine,
+            0.0,
+            None,
+            Some("Sagittarius"),
+            None,
+            None,
+            None,
         );
-        assert!(with_sun.abs() > with_merc.abs(),
-            "Aspect with Sun ({with_sun}) should score higher than with Mercury ({with_merc})");
+        assert!(
+            with_sun.abs() > with_merc.abs(),
+            "Aspect with Sun ({with_sun}) should score higher than with Mercury ({with_merc})"
+        );
     }
 
     #[test]
@@ -734,7 +811,8 @@ mod tests {
             assert!(
                 result.is_some(),
                 "{:?} at exact angle {:.0}° should be detected",
-                aspect, aspect.angle(),
+                aspect,
+                aspect.angle(),
             );
             let (found, _) = result.unwrap();
             assert_eq!(found, aspect, "Expected {:?}, found {:?}", aspect, found);

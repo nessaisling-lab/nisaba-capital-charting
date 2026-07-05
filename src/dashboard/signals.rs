@@ -1,7 +1,7 @@
 use chrono::Utc;
 use nisaba_engine::models::{
-    AnalystRating, AstroScore, EarningsDate, MacroIndicator, PriceRow,
-    RssToneScore, SentimentScore, ShortInterest,
+    AnalystRating, AstroScore, EarningsDate, MacroIndicator, PriceRow, RssToneScore,
+    SentimentScore, ShortInterest,
 };
 
 use crate::indicators::Indicators;
@@ -24,7 +24,8 @@ pub fn generate_signal_bullets(
 ) -> Vec<String> {
     let mut bullets: Vec<String> = Vec::new();
 
-    let latest = rows.first()
+    let latest = rows
+        .first()
         .and_then(|r| r.close.to_string().parse::<f32>().ok())
         .unwrap_or(0.0);
 
@@ -94,7 +95,9 @@ pub fn generate_signal_bullets(
 
     // Short interest
     if let Some(si) = short_interest {
-        if let Some(pct) = si.short_pct.as_ref()
+        if let Some(pct) = si
+            .short_pct
+            .as_ref()
             .and_then(|v| v.to_string().parse::<f32>().ok())
         {
             let price_rising = rows.len() >= 5 && {
@@ -117,7 +120,9 @@ pub fn generate_signal_bullets(
     // News sentiment (Alpha Vantage)
     if let Some(s) = sentiment {
         let label = s.sentiment_label.as_deref().unwrap_or("—");
-        let score = s.sentiment_score.as_ref()
+        let score = s
+            .sentiment_score
+            .as_ref()
             .and_then(|v| v.to_string().parse::<f32>().ok())
             .unwrap_or(0.0);
         bullets.push(format!("News sentiment: {label} ({score:+.2})"));
@@ -126,11 +131,15 @@ pub fn generate_signal_bullets(
     // RSS tone sentiment (keyword-based, from 25 feeds)
     if let Some(tone) = rss_tone {
         let label = tone.tone_label.as_deref().unwrap_or("—");
-        let score = tone.tone_score.as_ref()
+        let score = tone
+            .tone_score
+            .as_ref()
             .and_then(|v| v.to_string().parse::<f32>().ok())
             .unwrap_or(0.0);
         let count = tone.article_count.unwrap_or(0);
-        bullets.push(format!("RSS tone: {label} ({score:+.2}) from {count} article(s)"));
+        bullets.push(format!(
+            "RSS tone: {label} ({score:+.2}) from {count} article(s)"
+        ));
     }
 
     // Analyst ratings
@@ -153,7 +162,8 @@ pub fn generate_signal_bullets(
 
     // Macro context — VIX
     let find_macro = |id: &str| -> Option<f32> {
-        macro_data.iter()
+        macro_data
+            .iter()
             .find(|m| m.series_id == id)
             .and_then(|m| m.value.as_ref())
             .and_then(|v| v.to_string().parse::<f32>().ok())
@@ -192,13 +202,18 @@ pub fn generate_signal_bullets(
             ""
         };
         let moon = astro.moon_phase.as_deref().unwrap_or("");
-        let moon_str = if moon.is_empty() { String::new() } else { format!(" | {moon}") };
+        let moon_str = if moon.is_empty() {
+            String::new()
+        } else {
+            format!(" | {moon}")
+        };
         bullets.push(format!("Astro: {label} ({score:.0}){moon_str}{mercury}"));
     }
 
     // Upcoming earnings
     let today = Utc::now().date_naive();
-    if let Some(next) = earnings.iter()
+    if let Some(next) = earnings
+        .iter()
         .filter(|e| e.ticker == ticker && e.earnings_date >= today)
         .min_by_key(|e| e.earnings_date)
     {

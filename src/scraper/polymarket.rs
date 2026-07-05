@@ -58,7 +58,7 @@ struct GammaMarket {
     end_date: Option<String>,
     #[serde(default)]
     #[allow(dead_code)] // deserialized for completeness; we use outcome_prices
-    outcomes: serde_json::Value,      // can be array or JSON string of array
+    outcomes: serde_json::Value, // can be array or JSON string of array
     #[serde(rename = "outcomePrices", default)]
     outcome_prices: serde_json::Value, // same
     #[serde(default)]
@@ -77,13 +77,14 @@ fn num_or_str(v: &serde_json::Value) -> f64 {
 /// Parse an outcomes/outcomePrices field that may be an array or a JSON string encoding an array.
 fn parse_str_or_array(v: &serde_json::Value) -> Vec<String> {
     match v {
-        serde_json::Value::Array(arr) => arr.iter().map(|x| {
-            match x {
+        serde_json::Value::Array(arr) => arr
+            .iter()
+            .map(|x| match x {
                 serde_json::Value::String(s) => s.clone(),
                 serde_json::Value::Number(n) => n.to_string(),
                 _ => String::new(),
-            }
-        }).collect(),
+            })
+            .collect(),
         serde_json::Value::String(s) => {
             // Try parsing as JSON array
             serde_json::from_str::<Vec<String>>(s).unwrap_or_default()
@@ -96,17 +97,16 @@ fn parse_str_or_array(v: &serde_json::Value) -> Vec<String> {
 // Public entry point
 // ---------------------------------------------------------------------------
 
-pub async fn fetch_all_polymarket(
-    pool: Arc<sqlx::PgPool>,
-    client: Arc<reqwest::Client>,
-) {
+pub async fn fetch_all_polymarket(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) {
     // Fetch top markets by volume across financially relevant tags
     let mut total_inserted = 0u64;
 
     for tag in MARKET_TAGS {
         match fetch_markets_by_tag(tag, &pool, &client).await {
             Ok(n) => {
-                if n > 0 { println!("[Polymarket] tag={tag}: {n} markets upserted"); }
+                if n > 0 {
+                    println!("[Polymarket] tag={tag}: {n} markets upserted");
+                }
                 total_inserted += n;
             }
             Err(e) => {
@@ -115,7 +115,10 @@ pub async fn fetch_all_polymarket(
         }
     }
 
-    println!("[Polymarket] Done. {total_inserted} total upserts across {} tags.", MARKET_TAGS.len());
+    println!(
+        "[Polymarket] Done. {total_inserted} total upserts across {} tags.",
+        MARKET_TAGS.len()
+    );
     crate::log_fetch(&pool, "polymarket", None, "polymarket_markets", "ok", None).await;
 }
 
@@ -140,7 +143,10 @@ async fn fetch_and_upsert(
     pool: &sqlx::PgPool,
     client: &reqwest::Client,
 ) -> Result<u64> {
-    let resp = client.get(url).send().await
+    let resp = client
+        .get(url)
+        .send()
+        .await
         .context("Polymarket Gamma request failed")?;
 
     if !resp.status().is_success() {
@@ -148,13 +154,17 @@ async fn fetch_and_upsert(
         anyhow::bail!("Gamma API returned HTTP {status}");
     }
 
-    let markets: Vec<GammaMarket> = resp.json().await
+    let markets: Vec<GammaMarket> = resp
+        .json()
+        .await
         .context("Failed to parse Gamma response")?;
 
     let mut upserted = 0u64;
 
     for m in &markets {
-        if m.question.is_empty() { continue; }
+        if m.question.is_empty() {
+            continue;
+        }
 
         let market_id = match &m.id {
             serde_json::Value::String(s) => s.clone(),
@@ -171,19 +181,26 @@ async fn fetch_and_upsert(
         let outcome_no: Option<f64> = prices.get(1).and_then(|p| p.parse().ok());
 
         // Category: prefer market.category, fall back to first tag, then query tag
-        let category = m.category.clone()
-            .or_else(|| m.tags.first().and_then(|t| {
-                t.as_object().and_then(|o| o.get("label").and_then(|l| l.as_str().map(String::from)))
-                    .or_else(|| t.as_str().map(String::from))
-            }))
-            .or_else(|| fallback_category.map(|s| {
-                // Capitalize the tag for display: "economics" -> "Economics"
-                let mut c = s.chars();
-                match c.next() {
-                    None => String::new(),
-                    Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
-                }
-            }));
+        let category = m
+            .category
+            .clone()
+            .or_else(|| {
+                m.tags.first().and_then(|t| {
+                    t.as_object()
+                        .and_then(|o| o.get("label").and_then(|l| l.as_str().map(String::from)))
+                        .or_else(|| t.as_str().map(String::from))
+                })
+            })
+            .or_else(|| {
+                fallback_category.map(|s| {
+                    // Capitalize the tag for display: "economics" -> "Economics"
+                    let mut c = s.chars();
+                    match c.next() {
+                        None => String::new(),
+                        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
+                    }
+                })
+            });
 
         let result = sqlx::query(
             "INSERT INTO polymarket_markets \

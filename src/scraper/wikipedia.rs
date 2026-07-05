@@ -106,12 +106,12 @@ pub async fn fetch_one(
 
     let (title, extract, thumb_url, page_url) = match resp {
         Ok(r) if r.status().is_success() => {
-            let body: WikiSummaryResponse = r
-                .json()
-                .await
-                .context("wiki summary parse")?;
+            let body: WikiSummaryResponse = r.json().await.context("wiki summary parse")?;
             let thumb = body.thumbnail.and_then(|t| t.source);
-            let page = body.content_urls.and_then(|c| c.desktop).and_then(|d| d.page);
+            let page = body
+                .content_urls
+                .and_then(|c| c.desktop)
+                .and_then(|d| d.page);
             (body.title, body.extract, thumb, page)
         }
         _ => (title, None, None, None),
@@ -140,10 +140,7 @@ pub async fn fetch_one(
 }
 
 /// Universe-wide fetch — iterates active tickers, respects TTL gate.
-pub async fn enrich_all(
-    pool: Arc<sqlx::PgPool>,
-    client: Arc<reqwest::Client>,
-) -> Result<()> {
+pub async fn enrich_all(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) -> Result<()> {
     let stale: Vec<String> = sqlx::query_scalar(
         "SELECT t.ticker
          FROM tickers t

@@ -1,5 +1,5 @@
 use iced::widget::canvas::Canvas;
-use iced::widget::{column, container, row, rule, text, Column, Row};
+use iced::widget::{column, container, row, rule, text, Column, Row, Space};
 use iced::{Alignment, Element, Length};
 
 use super::shared::gutter_scroll;
@@ -12,7 +12,7 @@ use crate::signals::generate_signal_bullets;
 use crate::state::{Dashboard, Message};
 use crate::theme;
 
-use super::shared::{card, explain, eyebrow, make_gauge, section_rule};
+use super::shared::{explain, make_gauge, editorial_heading, section_rule};
 
 impl Dashboard {
     pub(crate) fn view_overview(&self) -> Element<'_, Message> {
@@ -77,11 +77,11 @@ impl Dashboard {
         // Retrograde station markers (Rx = red, Direct = green)
         let planet_glyph = |p: &str| match p {
             "Mercury" => "☿",
-            "Venus"   => "♀",
-            "Mars"    => "♂",
+            "Venus" => "♀",
+            "Mars" => "♂",
             "Jupiter" => "♃",
-            "Saturn"  => "♄",
-            _         => "?",
+            "Saturn" => "♄",
+            _ => "?",
         };
         for ev in &self.retrograde_events {
             if let Some(idx) = visible_rows.iter().position(|r| r.date == ev.fetch_date) {
@@ -100,8 +100,13 @@ impl Dashboard {
                     text(format!("{} — Awaiting Data", self.selected_ticker))
                         .font(font::DISPLAY)
                         .size(theme::text_lg()),
-                    text(format!("No price history loaded for {} yet.", self.selected_ticker)).size(theme::text_base()),
-                    text("Run the scraper to fetch OHLCV data, then refresh.").size(theme::text_sm()),
+                    text(format!(
+                        "No price history loaded for {} yet.",
+                        self.selected_ticker
+                    ))
+                    .size(theme::text_base()),
+                    text("Run the scraper to fetch OHLCV data, then refresh.")
+                        .size(theme::text_sm()),
                 ]
                 .spacing(6)
                 .align_x(Alignment::Center),
@@ -115,7 +120,10 @@ impl Dashboard {
             // reads instead of O(n) Decimal→String→f32 parses.
             let ohlc_f32 = crate::charts::PriceChart::precompute_ohlc(&visible_rows);
             let (price_min, price_max) = crate::charts::PriceChart::compute_price_range(
-                &chart_data, &ohlc_f32, &bb_upper, &bb_lower,
+                &chart_data,
+                &ohlc_f32,
+                &bb_upper,
+                &bb_lower,
             );
             Canvas::new(PriceChart {
                 data: chart_data.clone(),
@@ -225,12 +233,16 @@ impl Dashboard {
                         text(rsi_str).font(font::INTER).size(theme::text_base()),
                         text(macd_str).font(font::INTER).size(theme::text_base()),
                         text(sma_str).font(font::INTER).size(theme::text_base()),
-                    ].spacing(theme::SPACE_LG),
+                    ]
+                    .spacing(theme::SPACE_LG),
                     row![
                         text(analyst_str).font(font::INTER).size(theme::text_base()),
-                        text(sentiment_str).font(font::INTER).size(theme::text_base()),
+                        text(sentiment_str)
+                            .font(font::INTER)
+                            .size(theme::text_base()),
                         text(short_str).font(font::INTER).size(theme::text_base()),
-                    ].spacing(theme::SPACE_LG),
+                    ]
+                    .spacing(theme::SPACE_LG),
                 ]
                 .spacing(theme::SPACE_XS)
                 .into()
@@ -414,15 +426,22 @@ impl Dashboard {
         // ── Signal Intelligence ─────────────────────────────
         let signal_section = if self.rows.is_empty() {
             column![
-                text("Signal Intelligence").font(font::DISPLAY).size(theme::text_lg()),
-                text(format!("No price data for {} yet — run the scraper to fetch OHLCV history.", self.selected_ticker))
-                    .size(theme::text_base()),
+                text("Signal Intelligence")
+                    .font(font::DISPLAY)
+                    .size(theme::text_lg()),
+                text(format!(
+                    "No price data for {} yet — run the scraper to fetch OHLCV history.",
+                    self.selected_ticker
+                ))
+                .size(theme::text_base()),
             ]
             .spacing(4)
         } else {
             match &self.indicators {
                 None => column![
-                    text("Signal Intelligence").font(font::DISPLAY).size(theme::text_lg()),
+                    text("Signal Intelligence")
+                        .font(font::DISPLAY)
+                        .size(theme::text_lg()),
                     text("Loading indicators...").size(theme::text_base()),
                 ]
                 .spacing(4),
@@ -474,7 +493,9 @@ impl Dashboard {
         // ── Scored Universe / Ranking ───────────────────────
         let watchlist_section = if self.watchlist.is_empty() {
             column![
-                text("Scored Universe").font(font::DISPLAY).size(theme::text_lg()),
+                text("Scored Universe")
+                    .font(font::DISPLAY)
+                    .size(theme::text_lg()),
                 text("Loading...").size(theme::text_base()),
             ]
             .spacing(4)
@@ -499,7 +520,9 @@ impl Dashboard {
             .align_y(Alignment::Center);
 
             let hdr = row![
-                text("#").size(theme::text_base()).width(Length::Fixed(24.0)),
+                text("#")
+                    .size(theme::text_base())
+                    .width(Length::Fixed(24.0)),
                 text("Ticker")
                     .size(theme::text_base())
                     .width(Length::Fixed(64.0)),
@@ -512,9 +535,7 @@ impl Dashboard {
                 text("Sentiment")
                     .size(theme::text_base())
                     .width(Length::Fixed(120.0)),
-                text("Short%")
-                    .size(theme::text_base())
-                    .width(Length::Fill),
+                text("Short%").size(theme::text_base()).width(Length::Fill),
             ]
             .spacing(8);
 
@@ -547,10 +568,9 @@ impl Dashboard {
                         56..=75 => (theme::ZONE_FAVORABLE, "Fav"),
                         _ => (theme::ZONE_OPTIMAL, "Opt"),
                     };
-                    let ticker_btn = iced::widget::button(
-                        text(w.ticker.clone()).size(theme::text_base()),
-                    )
-                    .on_press(Message::TickerSelected(w.ticker.clone()));
+                    let ticker_btn =
+                        iced::widget::button(text(w.ticker.clone()).size(theme::text_base()))
+                            .on_press(Message::TickerSelected(w.ticker.clone()));
                     row![
                         text(format!("{}", i + 1))
                             .font(font::INTER)
@@ -594,7 +614,9 @@ impl Dashboard {
         // ── Polymarket ──────────────────────────────────────
         let polymarket_section: Element<'_, Message> = if self.polymarket.is_empty() {
             column![
-                text("Prediction Markets (Polymarket)").font(font::DISPLAY).size(theme::text_md()),
+                text("Prediction Markets (Polymarket)")
+                    .font(font::DISPLAY)
+                    .size(theme::text_md()),
                 text("No prediction market data yet. Run the scraper to fetch top markets.")
                     .size(theme::text_sm()),
             ]
@@ -654,50 +676,79 @@ impl Dashboard {
                 })
                 .collect();
             column![
-                text("Prediction Markets (Polymarket)").font(font::DISPLAY).size(theme::text_md()),
+                text("Prediction Markets (Polymarket)")
+                    .font(font::DISPLAY)
+                    .size(theme::text_md()),
                 gutter_scroll(Column::with_children(pm_items).spacing(3), 140.0),
             ]
             .spacing(4)
             .into()
         };
 
-        // ── Vertical flow layout (v7.1) ────────────────────
+        // ── Editorial Layout (Nisaba Light Theme) ─────────
         let macro_strip = self.build_macro_strip();
 
-        // Technical indicators + patterns side by side
-        let tech_row = row![
-            container(indicator_row).width(Length::FillPortion(3)),
-            container(patterns_section).width(Length::FillPortion(2)),
-        ]
-        .spacing(12);
+        // 1. Price Action Section
+        let price_section = column![
+            editorial_heading("Price Action"),
+            timeframe_bar,
+            Space::new().height(Length::Fixed(theme::SPACE_SM)),
+            chart,
+        ];
 
-        // Signals + watchlist side by side
-        let signal_row = row![
-            container(card(signal_section)).width(Length::FillPortion(3)),
-            container(card(watchlist_section)).width(Length::FillPortion(2)),
+        // 2. Sentiment & Scores Section
+        let sentiment_section = column![
+            editorial_heading("Sentiment & Scores"),
+            Space::new().height(Length::Fixed(theme::SPACE_SM)),
+            gauges_row,
+            Space::new().height(Length::Fixed(theme::SPACE_MD)),
+            sparkline_strip,
+        ];
+
+        // 3. Middle Row: Technicals & Signals
+        let middle_row = row![
+            column![
+                editorial_heading("Technical Indicators"),
+                Space::new().height(Length::Fixed(theme::SPACE_SM)),
+                indicator_row,
+                Space::new().height(Length::Fixed(theme::SPACE_MD)),
+                editorial_heading("Patterns"),
+                Space::new().height(Length::Fixed(theme::SPACE_SM)),
+                patterns_section,
+            ]
+            .width(Length::FillPortion(2)),
+            column![
+                signal_section
+            ].width(Length::FillPortion(3)),
         ]
-        .spacing(12);
+        .spacing(theme::SPACE_XL);
+
+        // 4. Bottom Row: Macro, Watchlist, Polymarket
+        let bottom_row = row![
+            column![
+                editorial_heading("Macro"),
+                Space::new().height(Length::Fixed(theme::SPACE_SM)),
+                macro_strip,
+                Space::new().height(Length::Fixed(theme::SPACE_LG)),
+                polymarket_section,
+            ]
+            .width(Length::FillPortion(3)),
+            column![
+                watchlist_section
+            ].width(Length::FillPortion(2)),
+        ]
+        .spacing(theme::SPACE_XL);
 
         column![
-            eyebrow("MARKET SENTIMENT"),
-            gauges_row,
+            price_section,
             section_rule(),
-            eyebrow("PRICE ACTION"),
-            timeframe_bar,
-            chart,
-            sparkline_strip,
+            sentiment_section,
             section_rule(),
-            eyebrow("TECHNICAL INDICATORS"),
-            tech_row,
+            middle_row,
             section_rule(),
-            eyebrow("SIGNAL INTELLIGENCE"),
-            signal_row,
-            section_rule(),
-            eyebrow("MACRO & MARKETS"),
-            macro_strip,
-            card(polymarket_section),
+            bottom_row
         ]
-        .spacing(theme::SPACE_SM)
+        .spacing(theme::SPACE_LG)
         .into()
     }
 }

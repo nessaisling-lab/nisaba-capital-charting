@@ -14,31 +14,40 @@ use std::sync::Arc;
 const FEED_URL: &str = "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/all/";
 
 const MATURITIES: &[(&str, &str)] = &[
-    ("1 Mo",  "treasury_1m"),  ("2 Mo",  "treasury_2m"),
-    ("3 Mo",  "treasury_3m"),  ("4 Mo",  "treasury_4m"),
-    ("6 Mo",  "treasury_6m"),  ("1 Yr",  "treasury_1y"),
-    ("2 Yr",  "treasury_2y"),  ("3 Yr",  "treasury_3y"),
-    ("5 Yr",  "treasury_5y"),  ("7 Yr",  "treasury_7y"),
-    ("10 Yr", "treasury_10y"), ("20 Yr", "treasury_20y"),
+    ("1 Mo", "treasury_1m"),
+    ("2 Mo", "treasury_2m"),
+    ("3 Mo", "treasury_3m"),
+    ("4 Mo", "treasury_4m"),
+    ("6 Mo", "treasury_6m"),
+    ("1 Yr", "treasury_1y"),
+    ("2 Yr", "treasury_2y"),
+    ("3 Yr", "treasury_3y"),
+    ("5 Yr", "treasury_5y"),
+    ("7 Yr", "treasury_7y"),
+    ("10 Yr", "treasury_10y"),
+    ("20 Yr", "treasury_20y"),
     ("30 Yr", "treasury_30y"),
 ];
 
 pub async fn fetch_all(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) -> Result<()> {
     // Year-scoped URL: /all/?type=daily_treasury_yield_curve&field_tdr_date_value={year}
     let year = chrono::Datelike::year(&chrono::Local::now().date_naive());
-    let url = format!(
-        "{FEED_URL}?type=daily_treasury_yield_curve&field_tdr_date_value={year}"
-    );
-    let resp = client.get(&url)
+    let url = format!("{FEED_URL}?type=daily_treasury_yield_curve&field_tdr_date_value={year}");
+    let resp = client
+        .get(&url)
         .header("User-Agent", "NisabaEngine/0.1")
-        .send().await
+        .send()
+        .await
         .context("Treasury Direct CSV request")?;
     if !resp.status().is_success() {
         anyhow::bail!("Treasury Direct HTTP {}", resp.status());
     }
     let csv_text = resp.text().await.context("Treasury Direct CSV body")?;
     let mut rdr = csv::Reader::from_reader(csv_text.as_bytes());
-    let headers = rdr.headers().context("Treasury Direct CSV headers")?.clone();
+    let headers = rdr
+        .headers()
+        .context("Treasury Direct CSV headers")?
+        .clone();
 
     // Map header column indices to (label, series_id)
     let mut col_map: Vec<(usize, &str, &str)> = Vec::new();
@@ -49,12 +58,16 @@ pub async fn fetch_all(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) ->
             }
         }
     }
-    let date_col = headers.iter().position(|h| h.eq_ignore_ascii_case("Date"))
+    let date_col = headers
+        .iter()
+        .position(|h| h.eq_ignore_ascii_case("Date"))
         .context("Treasury Direct CSV: Date column missing")?;
 
     let mut total = 0_i64;
     for (row_idx, record) in rdr.records().enumerate() {
-        if row_idx > 30 { break; } // last 30 trading days
+        if row_idx > 30 {
+            break;
+        } // last 30 trading days
         let record = match record {
             Ok(r) => r,
             Err(_) => continue,
@@ -94,6 +107,9 @@ pub async fn fetch_all(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) ->
             total += 1;
         }
     }
-    println!("[treasury_direct] done — {} yield-curve observations stored", total);
+    println!(
+        "[treasury_direct] done — {} yield-curve observations stored",
+        total
+    );
     Ok(())
 }

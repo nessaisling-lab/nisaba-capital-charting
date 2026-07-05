@@ -44,8 +44,7 @@ pub fn user_config_dir() -> Option<PathBuf> {
         if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME") {
             return Some(PathBuf::from(xdg).join("nisaba-terminal"));
         }
-        std::env::var_os("HOME")
-            .map(|p| PathBuf::from(p).join(".config").join("nisaba-terminal"))
+        std::env::var_os("HOME").map(|p| PathBuf::from(p).join(".config").join("nisaba-terminal"))
     }
 }
 
@@ -61,9 +60,7 @@ pub fn system_config_dir() -> Option<PathBuf> {
     }
     #[cfg(target_os = "macos")]
     {
-        Some(
-            PathBuf::from("/Library/Application Support").join("Nisaba Terminal"),
-        )
+        Some(PathBuf::from("/Library/Application Support").join("Nisaba Terminal"))
     }
     #[cfg(all(not(windows), not(target_os = "macos")))]
     {
@@ -121,10 +118,16 @@ pub fn load_env_multi_path() -> EnvSource {
 pub fn load_env_and_log(binary_name: &str) {
     match load_env_multi_path() {
         EnvSource::User(p) => {
-            eprintln!("[{binary_name}] env loaded from user config: {}", p.display())
+            eprintln!(
+                "[{binary_name}] env loaded from user config: {}",
+                p.display()
+            )
         }
         EnvSource::System(p) => {
-            eprintln!("[{binary_name}] env loaded from system config: {}", p.display())
+            eprintln!(
+                "[{binary_name}] env loaded from system config: {}",
+                p.display()
+            )
         }
         EnvSource::Cwd => eprintln!("[{binary_name}] env loaded from CWD .env (dev mode)"),
         EnvSource::None => {
@@ -132,10 +135,16 @@ pub fn load_env_and_log(binary_name: &str) {
             eprintln!("[{binary_name}]   tried: user config, system config, CWD");
             eprintln!("[{binary_name}]   create one of these to provide API keys + DATABASE_URL:");
             if let Some(d) = user_config_dir() {
-                eprintln!("[{binary_name}]   - {}\\.env (per-user, no admin needed)", d.display());
+                eprintln!(
+                    "[{binary_name}]   - {}\\.env (per-user, no admin needed)",
+                    d.display()
+                );
             }
             if let Some(d) = system_config_dir() {
-                eprintln!("[{binary_name}]   - {}\\.env (all-users, needs admin)", d.display());
+                eprintln!(
+                    "[{binary_name}]   - {}\\.env (all-users, needs admin)",
+                    d.display()
+                );
             }
         }
     }
@@ -149,12 +158,18 @@ mod tests {
     fn user_config_dir_resolves() {
         // Should resolve to some path on every platform with HOME or APPDATA set
         let dir = user_config_dir();
-        assert!(dir.is_some(), "user_config_dir should resolve on this platform");
+        assert!(
+            dir.is_some(),
+            "user_config_dir should resolve on this platform"
+        );
     }
 
     #[test]
     fn system_config_dir_resolves() {
         let dir = system_config_dir();
-        assert!(dir.is_some(), "system_config_dir should resolve on this platform");
+        assert!(
+            dir.is_some(),
+            "system_config_dir should resolve on this platform"
+        );
     }
 }

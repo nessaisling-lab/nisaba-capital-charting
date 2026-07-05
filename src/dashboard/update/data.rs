@@ -9,8 +9,8 @@ use iced::Task;
 use std::sync::Arc;
 
 use crate::db::{
-    fetch_lagrange_history, fetch_sector_peers, fetch_recently_viewed,
-    search_tickers, upsert_recently_viewed,
+    fetch_lagrange_history, fetch_recently_viewed, fetch_sector_peers, search_tickers,
+    upsert_recently_viewed,
 };
 use crate::indicators::Indicators;
 use crate::state::{Dashboard, Message};
@@ -84,10 +84,9 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
                 return Some(Task::none());
             }
             if let Some(pool) = &state.pool {
-                Some(Task::perform(
-                    search_tickers(Arc::clone(pool), s),
-                    |res| Message::AutocompleteResults(res.unwrap_or_default()),
-                ))
+                Some(Task::perform(search_tickers(Arc::clone(pool), s), |res| {
+                    Message::AutocompleteResults(res.unwrap_or_default())
+                }))
             } else {
                 Some(Task::none())
             }
@@ -199,25 +198,55 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
             Some(Task::none())
         }
 
-        Message::InsiderTradesLoaded(Ok(t)) => { state.insider_trades = t; Some(Task::none()) }
+        Message::InsiderTradesLoaded(Ok(t)) => {
+            state.insider_trades = t;
+            Some(Task::none())
+        }
         Message::InsiderTradesLoaded(Err(_)) => Some(Task::none()),
-        Message::FilingsLoaded(Ok(f)) => { state.filings_8k = f; Some(Task::none()) }
+        Message::FilingsLoaded(Ok(f)) => {
+            state.filings_8k = f;
+            Some(Task::none())
+        }
         Message::FilingsLoaded(Err(_)) => Some(Task::none()),
-        Message::HoldingsLoaded(Ok(h)) => { state.holdings = h; Some(Task::none()) }
+        Message::HoldingsLoaded(Ok(h)) => {
+            state.holdings = h;
+            Some(Task::none())
+        }
         Message::HoldingsLoaded(Err(_)) => Some(Task::none()),
-        Message::NewsLoaded(Ok(n)) => { state.news = n; Some(Task::none()) }
+        Message::NewsLoaded(Ok(n)) => {
+            state.news = n;
+            Some(Task::none())
+        }
         Message::NewsLoaded(Err(_)) => Some(Task::none()),
-        Message::RssArticlesLoaded(Ok(a)) => { state.rss_articles = a; Some(Task::none()) }
+        Message::RssArticlesLoaded(Ok(a)) => {
+            state.rss_articles = a;
+            Some(Task::none())
+        }
         Message::RssArticlesLoaded(Err(_)) => Some(Task::none()),
-        Message::PolymarketLoaded(Ok(m)) => { state.polymarket = m; Some(Task::none()) }
+        Message::PolymarketLoaded(Ok(m)) => {
+            state.polymarket = m;
+            Some(Task::none())
+        }
         Message::PolymarketLoaded(Err(_)) => Some(Task::none()),
-        Message::GdeltLoaded(Ok(events)) => { state.gdelt_events = events; Some(Task::none()) }
+        Message::GdeltLoaded(Ok(events)) => {
+            state.gdelt_events = events;
+            Some(Task::none())
+        }
         Message::GdeltLoaded(Err(_)) => Some(Task::none()),
-        Message::EarningsLoaded(Ok(e)) => { state.earnings = e; Some(Task::none()) }
+        Message::EarningsLoaded(Ok(e)) => {
+            state.earnings = e;
+            Some(Task::none())
+        }
         Message::EarningsLoaded(Err(_)) => Some(Task::none()),
-        Message::AnalystRatingLoaded(Ok(r)) => { state.analyst_rating = r; Some(Task::none()) }
+        Message::AnalystRatingLoaded(Ok(r)) => {
+            state.analyst_rating = r;
+            Some(Task::none())
+        }
         Message::AnalystRatingLoaded(Err(_)) => Some(Task::none()),
-        Message::SentimentLoaded(Ok(s)) => { state.sentiment = s; Some(Task::none()) }
+        Message::SentimentLoaded(Ok(s)) => {
+            state.sentiment = s;
+            Some(Task::none())
+        }
         Message::SentimentLoaded(Err(_)) => Some(Task::none()),
         Message::FearGreedLoaded(Ok(fg)) => {
             // Trigger gauge sweep animation
@@ -228,14 +257,32 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
             state.fear_greed = Some(fg);
             Some(Task::none())
         }
-        Message::FearGreedLoaded(Err(e)) => { state.fear_greed_err = Some(e); Some(Task::none()) }
-        Message::MarketFGLoaded(Ok(fg)) => { state.market_fg = Some(fg); Some(Task::none()) }
-        Message::MarketFGLoaded(Err(e)) => { state.market_fg_err = Some(e); Some(Task::none()) }
-        Message::MacroDataLoaded(Ok(data)) => { state.macro_data = data; Some(Task::none()) }
+        Message::FearGreedLoaded(Err(e)) => {
+            state.fear_greed_err = Some(e);
+            Some(Task::none())
+        }
+        Message::MarketFGLoaded(Ok(fg)) => {
+            state.market_fg = Some(fg);
+            Some(Task::none())
+        }
+        Message::MarketFGLoaded(Err(e)) => {
+            state.market_fg_err = Some(e);
+            Some(Task::none())
+        }
+        Message::MacroDataLoaded(Ok(data)) => {
+            state.macro_data = data;
+            Some(Task::none())
+        }
         Message::MacroDataLoaded(Err(_)) => Some(Task::none()),
-        Message::ShortInterestLoaded(Ok(si)) => { state.short_interest = si; Some(Task::none()) }
+        Message::ShortInterestLoaded(Ok(si)) => {
+            state.short_interest = si;
+            Some(Task::none())
+        }
         Message::ShortInterestLoaded(Err(_)) => Some(Task::none()),
-        Message::RssToneLoaded(Ok(tone)) => { state.rss_tone = tone; Some(Task::none()) }
+        Message::RssToneLoaded(Ok(tone)) => {
+            state.rss_tone = tone;
+            Some(Task::none())
+        }
         Message::RssToneLoaded(Err(_)) => Some(Task::none()),
 
         Message::FundamentalsLoaded(Ok(f)) => {
@@ -258,9 +305,9 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
                 let mean = astros.iter().sum::<f32>() / n;
                 let var = astros.iter().map(|x| (x - mean).powi(2)).sum::<f32>() / n;
                 let sd = var.sqrt();
-                let buy  = (mean + 0.7 * sd).clamp(50.0, 90.0).round() as i32;
+                let buy = (mean + 0.7 * sd).clamp(50.0, 90.0).round() as i32;
                 let sell = (mean - 0.7 * sd).clamp(10.0, 50.0).round() as i32;
-                state.backtest_buy_input  = buy.to_string();
+                state.backtest_buy_input = buy.to_string();
                 state.backtest_sell_input = sell.to_string();
             }
             state.lagrange_history = h;
@@ -268,26 +315,71 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
         }
         Message::LagrangeHistoryLoaded(Err(_)) => Some(Task::none()),
 
-        Message::SectorPeersLoaded(Ok(peers)) => { state.sector_peers = peers; Some(Task::none()) }
+        Message::SectorPeersLoaded(Ok(peers)) => {
+            state.sector_peers = peers;
+            Some(Task::none())
+        }
         Message::SectorPeersLoaded(Err(_)) => Some(Task::none()),
 
         // DCF inputs
-        Message::DcfGrowthRateInput(s) => { state.dcf_growth_rate = s; Some(Task::none()) }
-        Message::DcfGrowthYearsInput(s) => { state.dcf_growth_years = s; Some(Task::none()) }
-        Message::DcfTerminalGrowthInput(s) => { state.dcf_terminal_growth = s; Some(Task::none()) }
-        Message::DcfDiscountRateInput(s) => { state.dcf_discount_rate = s; Some(Task::none()) }
-        Message::DcfCompute => { state.compute_dcf_if_ready(); Some(Task::none()) }
+        Message::DcfGrowthRateInput(s) => {
+            state.dcf_growth_rate = s;
+            Some(Task::none())
+        }
+        Message::DcfGrowthYearsInput(s) => {
+            state.dcf_growth_years = s;
+            Some(Task::none())
+        }
+        Message::DcfTerminalGrowthInput(s) => {
+            state.dcf_terminal_growth = s;
+            Some(Task::none())
+        }
+        Message::DcfDiscountRateInput(s) => {
+            state.dcf_discount_rate = s;
+            Some(Task::none())
+        }
+        Message::DcfCompute => {
+            state.compute_dcf_if_ready();
+            Some(Task::none())
+        }
 
         // Options Greeks inputs
-        Message::GreeksSpotInput(s) => { state.greeks_spot = s; Some(Task::none()) }
-        Message::GreeksStrikeInput(s) => { state.greeks_strike = s; Some(Task::none()) }
-        Message::GreeksExpiryInput(s) => { state.greeks_expiry_days = s; Some(Task::none()) }
-        Message::GreeksRateInput(s) => { state.greeks_rate = s; Some(Task::none()) }
-        Message::GreeksVolInput(s) => { state.greeks_vol = s; Some(Task::none()) }
-        Message::GreeksToggleType => { state.greeks_is_call = !state.greeks_is_call; Some(Task::none()) }
-        Message::GreeksMarketPriceInput(s) => { state.greeks_market_price = s; Some(Task::none()) }
-        Message::GreeksCompute => { state.compute_greeks(); Some(Task::none()) }
-        Message::GreeksSolveIV => { state.solve_implied_vol(); Some(Task::none()) }
+        Message::GreeksSpotInput(s) => {
+            state.greeks_spot = s;
+            Some(Task::none())
+        }
+        Message::GreeksStrikeInput(s) => {
+            state.greeks_strike = s;
+            Some(Task::none())
+        }
+        Message::GreeksExpiryInput(s) => {
+            state.greeks_expiry_days = s;
+            Some(Task::none())
+        }
+        Message::GreeksRateInput(s) => {
+            state.greeks_rate = s;
+            Some(Task::none())
+        }
+        Message::GreeksVolInput(s) => {
+            state.greeks_vol = s;
+            Some(Task::none())
+        }
+        Message::GreeksToggleType => {
+            state.greeks_is_call = !state.greeks_is_call;
+            Some(Task::none())
+        }
+        Message::GreeksMarketPriceInput(s) => {
+            state.greeks_market_price = s;
+            Some(Task::none())
+        }
+        Message::GreeksCompute => {
+            state.compute_greeks();
+            Some(Task::none())
+        }
+        Message::GreeksSolveIV => {
+            state.solve_implied_vol();
+            Some(Task::none())
+        }
 
         // Agent selection
         Message::AgentSelected(persona) => {
@@ -299,7 +391,11 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
                     Some(Task::none())
                 }
                 crate::agents::AgentMode::Llm => {
-                    let api_key = state.settings.get("anthropic_api_key").cloned().unwrap_or_default();
+                    let api_key = state
+                        .settings
+                        .get("anthropic_api_key")
+                        .cloned()
+                        .unwrap_or_default();
                     if api_key.is_empty() {
                         // Fallback to template if no API key
                         state.push_toast("No API key set — using template analysis");
@@ -342,17 +438,26 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
         Message::LlmAnalysisComplete(Err(e)) => {
             state.agent_loading = false;
             state.agent_llm_error = Some(e.clone());
-            state.push_toast(format!("LLM error — falling back to template: {}", e.chars().take(80).collect::<String>()));
+            state.push_toast(format!(
+                "LLM error — falling back to template: {}",
+                e.chars().take(80).collect::<String>()
+            ));
             // Fallback to template
             state.recompute_agent_if_active();
             Some(Task::none())
         }
 
         // API key text input buffer
-        Message::ApiKeyInput(s) => { state.api_key_input = s; Some(Task::none()) }
+        Message::ApiKeyInput(s) => {
+            state.api_key_input = s;
+            Some(Task::none())
+        }
 
         // Comparison
-        Message::CompareInput(s) => { state.compare_input = s; Some(Task::none()) }
+        Message::CompareInput(s) => {
+            state.compare_input = s;
+            Some(Task::none())
+        }
         Message::CompareAdd => {
             let ticker = state.compare_input.trim().to_uppercase();
             if ticker.is_empty()
@@ -382,7 +487,10 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
                 Some(state.refresh_compare())
             }
         }
-        Message::CompareDataLoaded(Ok(data)) => { state.compare_data = data; Some(Task::none()) }
+        Message::CompareDataLoaded(Ok(data)) => {
+            state.compare_data = data;
+            Some(Task::none())
+        }
         Message::CompareDataLoaded(Err(_)) => Some(Task::none()),
 
         // ── Fetch single ticker via scraper subprocess ─────────
@@ -392,17 +500,20 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
             // Pre-check: locate scraper binary before spawning
             let scraper_path = std::env::current_exe()
                 .ok()
-                .and_then(|p| p.parent().map(|d| {
-                    let name = if cfg!(windows) { "scraper.exe" } else { "scraper" };
-                    d.join(name)
-                }))
+                .and_then(|p| {
+                    p.parent().map(|d| {
+                        let name = if cfg!(windows) {
+                            "scraper.exe"
+                        } else {
+                            "scraper"
+                        };
+                        d.join(name)
+                    })
+                })
                 .unwrap_or_else(|| std::path::PathBuf::from("scraper"));
 
             if !scraper_path.exists() {
-                let msg = format!(
-                    "Scraper not found at {}",
-                    scraper_path.display()
-                );
+                let msg = format!("Scraper not found at {}", scraper_path.display());
                 state.notify_error(msg);
                 return Some(Task::none());
             }
@@ -443,12 +554,20 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
                             Ok(())
                         } else {
                             let stderr = String::from_utf8_lossy(&output.stderr);
-                            Err(format!("Scraper failed: {}", stderr.chars().take(200).collect::<String>()))
+                            Err(format!(
+                                "Scraper failed: {}",
+                                stderr.chars().take(200).collect::<String>()
+                            ))
                         }
                     };
-                    match tokio::time::timeout(std::time::Duration::from_secs(90), fetch_future).await {
+                    match tokio::time::timeout(std::time::Duration::from_secs(90), fetch_future)
+                        .await
+                    {
                         Ok(result) => result,
-                        Err(_) => Err("Fetch timed out after 90s. Scraper may be hung — try again.".to_string()),
+                        Err(_) => Err(
+                            "Fetch timed out after 90s. Scraper may be hung — try again."
+                                .to_string(),
+                        ),
                     }
                 },
                 Message::FetchTickerComplete,
@@ -468,6 +587,104 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
                 Ok(()) => {
                     state.notify_success(format!("Fetched {}", state.selected_ticker));
                     // Auto-refresh from DB
+                    if let Some(pool) = &state.pool {
+                        Some(Task::batch([
+                            Dashboard::fetch_all(pool, state.selected_ticker.clone()),
+                            Task::perform(
+                                crate::db::fetch_lagrange_history(
+                                    std::sync::Arc::clone(pool),
+                                    state.selected_ticker.clone(),
+                                ),
+                                Message::LagrangeHistoryLoaded,
+                            ),
+                        ]))
+                    } else {
+                        Some(Task::none())
+                    }
+                }
+                Err(e) => {
+                    state.notify_error(format!("Fetch failed: {e}"));
+                    Some(Task::none())
+                }
+            }
+        }
+
+        // ── Full Database Scraper Subprocess ────────────────────
+        Message::RunFullScraper => {
+            let scraper_path = std::env::current_exe()
+                .ok()
+                .and_then(|p| {
+                    p.parent().map(|d| {
+                        let name = if cfg!(windows) {
+                            "scraper.exe"
+                        } else {
+                            "scraper"
+                        };
+                        d.join(name)
+                    })
+                })
+                .unwrap_or_else(|| std::path::PathBuf::from("scraper"));
+
+            if !scraper_path.exists() {
+                let msg = format!("Scraper not found at {}", scraper_path.display());
+                state.notify_error(msg);
+                return Some(Task::none());
+            }
+
+            state.fetching_ticker = true;
+            state.fetch_start_time = Some(std::time::Instant::now());
+
+            let id = state.next_notif_id();
+            state.fetch_notification_id = Some(id);
+            let n = crate::notifications::Notification::new(
+                id,
+                crate::notifications::NotificationVariant::Sparkly,
+                "Running full scraper...".to_string(),
+            )
+            .sticky();
+            state.push_notification(n);
+
+            Some(Task::perform(
+                async move {
+                    let fetch_future = async {
+                        let output = tokio::process::Command::new(&scraper_path)
+                            .output()
+                            .await
+                            .map_err(|e| format!("Failed to spawn scraper: {e}"))?;
+                        if output.status.success() {
+                            Ok(())
+                        } else {
+                            let stderr = String::from_utf8_lossy(&output.stderr);
+                            Err(format!(
+                                "Scraper failed: {}",
+                                stderr.chars().take(200).collect::<String>()
+                            ))
+                        }
+                    };
+                    match tokio::time::timeout(std::time::Duration::from_secs(300), fetch_future)
+                        .await
+                    {
+                        Ok(result) => result,
+                        Err(_) => Err(
+                            "Full fetch timed out after 300s. Scraper may be hung — try again."
+                                .to_string(),
+                        ),
+                    }
+                },
+                Message::FullScraperComplete,
+            ))
+        }
+        Message::FullScraperComplete(result) => {
+            state.fetching_ticker = false;
+            state.fetch_start_time = None;
+
+            if let Some(fetch_id) = state.fetch_notification_id.take() {
+                state.dismiss_notification(fetch_id);
+            }
+
+            match result {
+                Ok(()) => {
+                    state.notify_success("Full scrape complete".to_string());
                     if let Some(pool) = &state.pool {
                         Some(Task::batch([
                             Dashboard::fetch_all(pool, state.selected_ticker.clone()),

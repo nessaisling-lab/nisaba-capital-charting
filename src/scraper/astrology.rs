@@ -1,9 +1,11 @@
 use chrono::{Datelike, NaiveDate, Utc};
 use nisaba_engine::astrology::ephemeris::date_to_jdn;
 use nisaba_engine::astrology::interpretation::{generate_horoscope, horoscope_to_json};
-use nisaba_engine::astrology::natal::{aspects_to_json, compute_transit_score, patterns_to_json, NatalChart};
+use nisaba_engine::astrology::natal::{
+    aspects_to_json, compute_transit_score, patterns_to_json, NatalChart,
+};
 use nisaba_engine::astrology::swisseph_bridge::{
-    snapshot_all_precise, longitude_speed, compute_houses_nyse,
+    compute_houses_nyse, longitude_speed, snapshot_all_precise,
 };
 use std::sync::Arc;
 
@@ -29,7 +31,10 @@ pub async fn seed_natal_charts(pool: Arc<sqlx::PgPool>) {
     .await
     {
         Ok(r) => r,
-        Err(e) => { eprintln!("Failed to load company_metadata: {e}"); return; }
+        Err(e) => {
+            eprintln!("Failed to load company_metadata: {e}");
+            return;
+        }
     };
 
     if rows.is_empty() {
@@ -37,7 +42,10 @@ pub async fn seed_natal_charts(pool: Arc<sqlx::PgPool>) {
         return;
     }
 
-    println!("Seeding natal charts for {} missing companies...", rows.len());
+    println!(
+        "Seeding natal charts for {} missing companies...",
+        rows.len()
+    );
 
     for (ticker, ipo_date) in &rows {
         let chart = NatalChart::compute(ticker, *ipo_date);
@@ -59,7 +67,10 @@ pub async fn seed_natal_charts(pool: Arc<sqlx::PgPool>) {
             .await;
 
             if let Err(e) = result {
-                eprintln!("Failed to insert natal position for {ticker}/{}: {e}", pos.planet.name());
+                eprintln!(
+                    "Failed to insert natal position for {ticker}/{}: {e}",
+                    pos.planet.name()
+                );
             }
         }
 
@@ -79,7 +90,10 @@ pub async fn seed_natal_charts(pool: Arc<sqlx::PgPool>) {
             .await;
         }
 
-        println!("  Natal chart seeded: {ticker} (IPO: {ipo_date}, {} bodies)", chart.positions.len());
+        println!(
+            "  Natal chart seeded: {ticker} (IPO: {ipo_date}, {} bodies)",
+            chart.positions.len()
+        );
     }
 
     println!("Natal chart seeding complete.");
@@ -88,13 +102,12 @@ pub async fn seed_natal_charts(pool: Arc<sqlx::PgPool>) {
 /// Seed natal chart (positions + angles) for ONE ticker. Idempotent.
 /// v11.3 — added so single-ticker fetches don't trigger universe-wide loops.
 pub async fn seed_natal_chart_one(pool: Arc<sqlx::PgPool>, ticker: &str) -> anyhow::Result<()> {
-    let ipo_date: Option<NaiveDate> = sqlx::query_scalar(
-        "SELECT ipo_date FROM company_metadata WHERE ticker = $1",
-    )
-    .bind(ticker)
-    .fetch_optional(pool.as_ref())
-    .await?
-    .flatten();
+    let ipo_date: Option<NaiveDate> =
+        sqlx::query_scalar("SELECT ipo_date FROM company_metadata WHERE ticker = $1")
+            .bind(ticker)
+            .fetch_optional(pool.as_ref())
+            .await?
+            .flatten();
 
     let Some(ipo_date) = ipo_date else {
         println!("[{ticker}] No IPO date — skipping natal chart");
@@ -135,7 +148,10 @@ pub async fn seed_natal_chart_one(pool: Arc<sqlx::PgPool>, ticker: &str) -> anyh
         .await;
     }
 
-    println!("[{ticker}] Natal chart seeded ({} bodies, IPO {ipo_date})", chart.positions.len());
+    println!(
+        "[{ticker}] Natal chart seeded ({} bodies, IPO {ipo_date})",
+        chart.positions.len()
+    );
     Ok(())
 }
 
@@ -146,23 +162,25 @@ pub async fn seed_natal_chart_one(pool: Arc<sqlx::PgPool>, ticker: &str) -> anyh
 pub async fn compute_daily_transits(pool: Arc<sqlx::PgPool>) {
     let today = Utc::now().date_naive();
 
-    let exists: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM daily_transits WHERE fetch_date = $1)",
-    )
-    .bind(today)
-    .fetch_one(pool.as_ref())
-    .await
-    .unwrap_or(false);
+    let exists: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM daily_transits WHERE fetch_date = $1)")
+            .bind(today)
+            .fetch_one(pool.as_ref())
+            .await
+            .unwrap_or(false);
 
     if exists {
         println!("Daily transits already computed for {today}, skipping.");
         return;
     }
 
-    let jdn       = date_to_jdn(today.year(), today.month(), today.day(), 14.5);
+    let jdn = date_to_jdn(today.year(), today.month(), today.day(), 14.5);
     let snapshots = snapshot_all_precise(jdn);
 
-    println!("Storing {} planetary positions for {today} (Swiss Eph)...", snapshots.len());
+    println!(
+        "Storing {} planetary positions for {today} (Swiss Eph)...",
+        snapshots.len()
+    );
 
     for snap in &snapshots {
         // Get speed for applying/separating detection
@@ -200,15 +218,17 @@ pub async fn compute_astro_scores(pool: Arc<sqlx::PgPool>) {
     let today = Utc::now().date_naive();
 
     // Use Option<NaiveDate> — ipo_date is nullable since migration 0017
-    let all_rows: Vec<(String, Option<NaiveDate>)> = match sqlx::query_as(
-        "SELECT ticker, ipo_date FROM company_metadata ORDER BY ticker",
-    )
-    .fetch_all(pool.as_ref())
-    .await
-    {
-        Ok(r) => r,
-        Err(e) => { eprintln!("Failed to load company_metadata for scoring: {e}"); return; }
-    };
+    let all_rows: Vec<(String, Option<NaiveDate>)> =
+        match sqlx::query_as("SELECT ticker, ipo_date FROM company_metadata ORDER BY ticker")
+            .fetch_all(pool.as_ref())
+            .await
+        {
+            Ok(r) => r,
+            Err(e) => {
+                eprintln!("Failed to load company_metadata for scoring: {e}");
+                return;
+            }
+        };
 
     // Only score tickers with a known IPO date — can't build a birth chart without one
     let rows: Vec<(String, NaiveDate)> = all_rows
@@ -216,12 +236,15 @@ pub async fn compute_astro_scores(pool: Arc<sqlx::PgPool>) {
         .filter_map(|(t, d)| d.map(|date| (t, date)))
         .collect();
 
-    println!("Computing astrological scores for {} tickers...", rows.len());
+    println!(
+        "Computing astrological scores for {} tickers...",
+        rows.len()
+    );
 
     for (ticker, ipo_date) in &rows {
-        let natal         = NatalChart::compute(ticker, *ipo_date);
-        let score         = compute_transit_score(&natal, today);
-        let aspects_json  = aspects_to_json(&score.active_aspects);
+        let natal = NatalChart::compute(ticker, *ipo_date);
+        let score = compute_transit_score(&natal, today);
+        let aspects_json = aspects_to_json(&score.active_aspects);
         let patterns_json = patterns_to_json(&score.patterns);
 
         let result = sqlx::query(
@@ -300,22 +323,21 @@ pub async fn compute_astro_scores(pool: Arc<sqlx::PgPool>) {
 pub async fn compute_astro_score_one(pool: Arc<sqlx::PgPool>, ticker: &str) -> anyhow::Result<()> {
     let today = Utc::now().date_naive();
 
-    let ipo_date: Option<NaiveDate> = sqlx::query_scalar(
-        "SELECT ipo_date FROM company_metadata WHERE ticker = $1",
-    )
-    .bind(ticker)
-    .fetch_optional(pool.as_ref())
-    .await?
-    .flatten();
+    let ipo_date: Option<NaiveDate> =
+        sqlx::query_scalar("SELECT ipo_date FROM company_metadata WHERE ticker = $1")
+            .bind(ticker)
+            .fetch_optional(pool.as_ref())
+            .await?
+            .flatten();
 
     let Some(ipo_date) = ipo_date else {
         println!("[{ticker}] No IPO date — skipping astro score");
         return Ok(());
     };
 
-    let natal         = NatalChart::compute(ticker, ipo_date);
-    let score         = compute_transit_score(&natal, today);
-    let aspects_json  = aspects_to_json(&score.active_aspects);
+    let natal = NatalChart::compute(ticker, ipo_date);
+    let score = compute_transit_score(&natal, today);
+    let aspects_json = aspects_to_json(&score.active_aspects);
     let patterns_json = patterns_to_json(&score.patterns);
 
     sqlx::query(
@@ -364,7 +386,10 @@ pub async fn compute_astro_score_one(pool: Arc<sqlx::PgPool>, ticker: &str) -> a
     .execute(pool.as_ref())
     .await;
 
-    println!("[{ticker}] Astro: {:.0} ({}) — {}", score.astro_score, score.astro_label, reading.dominant_theme);
+    println!(
+        "[{ticker}] Astro: {:.0} ({}) — {}",
+        score.astro_score, score.astro_label, reading.dominant_theme
+    );
     Ok(())
 }
 
@@ -386,7 +411,11 @@ pub struct AstroRanking {
 impl AstroRanking {
     /// Returns a combined list of priority tickers (top + bottom, for financial data fetching).
     pub fn priority_tickers(&self) -> Vec<String> {
-        let mut tickers: Vec<String> = self.top_favorable.iter().map(|(t, _, _)| t.clone()).collect();
+        let mut tickers: Vec<String> = self
+            .top_favorable
+            .iter()
+            .map(|(t, _, _)| t.clone())
+            .collect();
         tickers.extend(self.bottom_misaligned.iter().map(|(t, _, _)| t.clone()));
         tickers
     }
@@ -422,13 +451,11 @@ pub async fn compute_astro_ranking(pool: Arc<sqlx::PgPool>) -> AstroRanking {
     .await
     .unwrap_or_default();
 
-    let total: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM astro_scores WHERE score_date = $1",
-    )
-    .bind(today)
-    .fetch_one(pool.as_ref())
-    .await
-    .unwrap_or(0);
+    let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM astro_scores WHERE score_date = $1")
+        .bind(today)
+        .fetch_one(pool.as_ref())
+        .await
+        .unwrap_or(0);
 
     // Log the rankings
     if !top.is_empty() || !bottom.is_empty() {

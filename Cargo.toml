@@ -17,7 +17,7 @@ path = "src/sidecar/main.rs"
 
 [dependencies]
 tokio = { version = "1", features = ["full"] }
-reqwest = { version = "0.13", default-features = false, features = ["json", "form", "native-tls", "charset", "http2"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "form", "native-tls", "charset", "http2", "cookies"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sqlx = { version = "0.8", features = ["postgres", "runtime-tokio", "macros", "chrono", "rust_decimal"] }
@@ -25,7 +25,7 @@ rust_decimal = "1"
 governor = "0.6"
 tokio-cron-scheduler = "0.10"
 config = "0.14"
-iced = { version = "0.14", features = ["tokio", "canvas", "image"] }
+iced = { version = "0.14", features = ["tokio", "canvas", "image", "svg"] }
 chrono = { version = "0.4", features = ["serde"] }
 dotenvy = "0.15"
 anyhow = "1"
@@ -44,6 +44,7 @@ tower-http = { version = "0.6", features = ["cors", "trace"] }
 tower = "0.5"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+scraper = "0.20"
 
 # v12.0.A — Windows toast notification real fix. Creates an AUMID-bound
 # Start Menu shortcut via IShellLinkW + IPropertyStore.SetValue.

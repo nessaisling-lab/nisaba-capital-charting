@@ -73,29 +73,37 @@ pub async fn enrich_missing_ipo_dates(
         match fetch_overview_ipo_date(ticker, &client, &api_key).await {
             Ok(Some(ipo_date)) => {
                 // Update the row and seed the natal chart
-                let updated = sqlx::query(
-                    "UPDATE company_metadata SET ipo_date = $1 WHERE ticker = $2",
-                )
-                .bind(ipo_date)
-                .bind(ticker)
-                .execute(pool.as_ref())
-                .await;
+                let updated =
+                    sqlx::query("UPDATE company_metadata SET ipo_date = $1 WHERE ticker = $2")
+                        .bind(ipo_date)
+                        .bind(ticker)
+                        .execute(pool.as_ref())
+                        .await;
 
                 match updated {
                     Ok(_) => {
-                        crate::enrich_common::seed_one_natal_chart(pool.as_ref(), ticker, ipo_date).await;
-                        println!("[Enrich] {ticker}: IPO date set to {ipo_date} — natal chart seeded");
+                        crate::enrich_common::seed_one_natal_chart(pool.as_ref(), ticker, ipo_date)
+                            .await;
+                        println!(
+                            "[Enrich] {ticker}: IPO date set to {ipo_date} — natal chart seeded"
+                        );
                     }
                     Err(e) => eprintln!("[Enrich] {ticker}: DB update failed: {e}"),
                 }
             }
             Ok(None) => println!("[Enrich] {ticker}: AV returned no IPODate — will retry tomorrow"),
-            Err(e)   => eprintln!("[Enrich] {ticker}: AV OVERVIEW error: {e}"),
+            Err(e) => eprintln!("[Enrich] {ticker}: AV OVERVIEW error: {e}"),
         }
 
         crate::log_fetch(
-            pool.as_ref(), "alpha_vantage", Some(ticker), "overview", "ok", None
-        ).await;
+            pool.as_ref(),
+            "alpha_vantage",
+            Some(ticker),
+            "overview",
+            "ok",
+            None,
+        )
+        .await;
 
         // 1.2s between calls to respect AV rate limit
         tokio::time::sleep(std::time::Duration::from_millis(1_200)).await;
@@ -140,4 +148,3 @@ async fn fetch_overview_ipo_date(
 
     Ok(date)
 }
-

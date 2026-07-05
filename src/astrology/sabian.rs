@@ -36,7 +36,9 @@ pub struct SabianSymbol {
 /// So 0.0° Aries → degree 1, 0.99° Aries → degree 1, 1.0° Aries → degree 2.
 pub fn sabian_for_longitude(lon: f64) -> SabianSymbol {
     let mut l = lon % 360.0;
-    if l < 0.0 { l += 360.0; }
+    if l < 0.0 {
+        l += 360.0;
+    }
     // sign_index 0..11, degree_in_sign 0.0..30.0
     let sign_index = (l / 30.0).floor() as usize % 12;
     let degree_in_sign = l - sign_index as f64 * 30.0;
@@ -470,7 +472,10 @@ mod tests {
         let s = sabian_for_longitude(260.5); // Sagittarius 20.5°
         assert_eq!(s.sign, "Sagittarius");
         assert_eq!(s.degree, 21);
-        assert!(s.image.to_lowercase().contains("child") || s.image.to_lowercase().contains("eyeglasses"));
+        assert!(
+            s.image.to_lowercase().contains("child")
+                || s.image.to_lowercase().contains("eyeglasses")
+        );
     }
 
     /// Pisces 30° edge — should not overflow.

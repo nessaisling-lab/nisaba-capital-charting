@@ -35,13 +35,18 @@ const MARKETS: &[(&str, &str)] = &[
 ];
 
 pub async fn fetch_all(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) -> Result<()> {
-    let resp = match client.get(CFTC_TFF_URL)
+    let resp = match client
+        .get(CFTC_TFF_URL)
         .header("User-Agent", "NisabaEngine/0.1")
-        .send().await
+        .send()
+        .await
     {
         Ok(r) if r.status().is_success() => r,
         Ok(r) => {
-            eprintln!("[cftc_cot] HTTP {} — CFTC may have moved file. Skipping.", r.status());
+            eprintln!(
+                "[cftc_cot] HTTP {} — CFTC may have moved file. Skipping.",
+                r.status()
+            );
             return Ok(());
         }
         Err(e) => {
@@ -58,19 +63,32 @@ pub async fn fetch_all(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) ->
     // We extract Asset_Mgr_Net (cols 35-36 in disaggregated) — but
     // for legacy TFF, the simpler field is Noncomm_Long - Noncomm_Short.
     let headers = rdr.headers().context("CFTC headers")?.clone();
-    let market_col = headers.iter().position(|h| h.contains("Market_and_Exchange_Names"));
-    let date_col = headers.iter().position(|h| h.contains("Report_Date_as_YYYY-MM-DD"));
-    let nc_long_col = headers.iter().position(|h| h.contains("NonComm_Positions_Long_All"));
-    let nc_short_col = headers.iter().position(|h| h.contains("NonComm_Positions_Short_All"));
+    let market_col = headers
+        .iter()
+        .position(|h| h.contains("Market_and_Exchange_Names"));
+    let date_col = headers
+        .iter()
+        .position(|h| h.contains("Report_Date_as_YYYY-MM-DD"));
+    let nc_long_col = headers
+        .iter()
+        .position(|h| h.contains("NonComm_Positions_Long_All"));
+    let nc_short_col = headers
+        .iter()
+        .position(|h| h.contains("NonComm_Positions_Short_All"));
 
-    let (Some(mc), Some(dc), Some(nlc), Some(nsc)) = (market_col, date_col, nc_long_col, nc_short_col) else {
+    let (Some(mc), Some(dc), Some(nlc), Some(nsc)) =
+        (market_col, date_col, nc_long_col, nc_short_col)
+    else {
         eprintln!("[cftc_cot] expected columns not found in CSV — schema may have changed");
         return Ok(());
     };
 
     let mut total = 0_i64;
     for record in rdr.records() {
-        let record = match record { Ok(r) => r, Err(_) => continue };
+        let record = match record {
+            Ok(r) => r,
+            Err(_) => continue,
+        };
         let market = record.get(mc).unwrap_or("");
         let Some((_, series_id)) = MARKETS.iter().find(|(name, _)| market.starts_with(name)) else {
             continue;
@@ -96,8 +114,13 @@ pub async fn fetch_all(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) ->
         .bind(format!("{} non-commercial net positioning", market))
         .execute(pool.as_ref())
         .await;
-        if r.is_ok() { total += 1; }
+        if r.is_ok() {
+            total += 1;
+        }
     }
-    println!("[cftc_cot] done — {} positioning observations stored", total);
+    println!(
+        "[cftc_cot] done — {} positioning observations stored",
+        total
+    );
     Ok(())
 }

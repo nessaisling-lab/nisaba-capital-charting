@@ -15,50 +15,116 @@ use std::sync::Arc;
 // ---------------------------------------------------------------------------
 
 const BULLISH_WORDS: &[&str] = &[
-    "surge", "surges", "surging", "surged",
-    "rally", "rallies", "rallying", "rallied",
-    "beat", "beats", "beating",
-    "upgrade", "upgrades", "upgraded",
-    "record", "records",
-    "growth", "growing",
-    "soar", "soars", "soaring", "soared",
-    "profit", "profits", "profitable",
-    "gain", "gains", "gained",
-    "outperform", "outperforms", "outperformed",
+    "surge",
+    "surges",
+    "surging",
+    "surged",
+    "rally",
+    "rallies",
+    "rallying",
+    "rallied",
+    "beat",
+    "beats",
+    "beating",
+    "upgrade",
+    "upgrades",
+    "upgraded",
+    "record",
+    "records",
+    "growth",
+    "growing",
+    "soar",
+    "soars",
+    "soaring",
+    "soared",
+    "profit",
+    "profits",
+    "profitable",
+    "gain",
+    "gains",
+    "gained",
+    "outperform",
+    "outperforms",
+    "outperformed",
     "bullish",
-    "strong", "stronger", "strongest", "strength",
+    "strong",
+    "stronger",
+    "strongest",
+    "strength",
     "breakout",
-    "exceeds", "exceeded", "exceeding",
-    "optimistic", "optimism",
-    "boom", "booming",
-    "recover", "recovery", "recovering",
+    "exceeds",
+    "exceeded",
+    "exceeding",
+    "optimistic",
+    "optimism",
+    "boom",
+    "booming",
+    "recover",
+    "recovery",
+    "recovering",
     "upbeat",
     "positive",
 ];
 
 const BEARISH_WORDS: &[&str] = &[
-    "plunge", "plunges", "plunging", "plunged",
-    "crash", "crashes", "crashing", "crashed",
-    "miss", "misses", "missed", "missing",
-    "downgrade", "downgrades", "downgraded",
-    "loss", "losses",
-    "decline", "declines", "declining", "declined",
-    "sell", "selloff", "sell-off",
-    "weak", "weaker", "weakest", "weakness",
+    "plunge",
+    "plunges",
+    "plunging",
+    "plunged",
+    "crash",
+    "crashes",
+    "crashing",
+    "crashed",
+    "miss",
+    "misses",
+    "missed",
+    "missing",
+    "downgrade",
+    "downgrades",
+    "downgraded",
+    "loss",
+    "losses",
+    "decline",
+    "declines",
+    "declining",
+    "declined",
+    "sell",
+    "selloff",
+    "sell-off",
+    "weak",
+    "weaker",
+    "weakest",
+    "weakness",
     "bearish",
-    "layoff", "layoffs",
+    "layoff",
+    "layoffs",
     "bankruptcy",
-    "default", "defaults", "defaulted",
-    "warning", "warns", "warned",
-    "underperform", "underperforms", "underperformed",
-    "cut", "cuts", "cutting",
-    "slump", "slumps", "slumping",
-    "tumble", "tumbles", "tumbling",
-    "pessimistic", "pessimism",
+    "default",
+    "defaults",
+    "defaulted",
+    "warning",
+    "warns",
+    "warned",
+    "underperform",
+    "underperforms",
+    "underperformed",
+    "cut",
+    "cuts",
+    "cutting",
+    "slump",
+    "slumps",
+    "slumping",
+    "tumble",
+    "tumbles",
+    "tumbling",
+    "pessimistic",
+    "pessimism",
     "recession",
     "negative",
-    "disappointing", "disappointed",
-    "risk", "risky",
+    "disappointing",
+    "disappointed",
+    "risk",
+    "risky",
 ];
 
 /// Recency window for RSS articles (days).
@@ -70,12 +136,11 @@ const RECENCY_DAYS: i64 = 3;
 
 pub async fn compute_rss_tone(pool: Arc<sqlx::PgPool>) {
     // 1. Load ticker → company name mapping for matching
-    let ticker_names: Vec<(String, Option<String>)> = sqlx::query_as(
-        "SELECT ticker, company_name FROM company_metadata ORDER BY ticker",
-    )
-    .fetch_all(pool.as_ref())
-    .await
-    .unwrap_or_default();
+    let ticker_names: Vec<(String, Option<String>)> =
+        sqlx::query_as("SELECT ticker, company_name FROM company_metadata ORDER BY ticker")
+            .fetch_all(pool.as_ref())
+            .await
+            .unwrap_or_default();
 
     if ticker_names.is_empty() {
         println!("[RSS Tone] No tickers in company_metadata — skipping.");
@@ -112,7 +177,11 @@ pub async fn compute_rss_tone(pool: Arc<sqlx::PgPool>) {
         return;
     }
 
-    println!("[RSS Tone] Scanning {} articles against {} tickers...", articles.len(), ticker_set.len());
+    println!(
+        "[RSS Tone] Scanning {} articles against {} tickers...",
+        articles.len(),
+        ticker_set.len()
+    );
 
     // 3. Match articles to tickers and score
     let mut ticker_scores: HashMap<String, Vec<f64>> = HashMap::new();
@@ -176,18 +245,16 @@ pub async fn compute_rss_tone(pool: Arc<sqlx::PgPool>) {
             .unwrap_or_default();
 
         let result = sqlx::query(
-            "INSERT INTO rss_tone_scores (ticker, score_date, tone_score, tone_label, article_count) \
-             VALUES ($1, $2, $3, $4, $5) \
-             ON CONFLICT (ticker, score_date) DO UPDATE SET \
-                 tone_score = EXCLUDED.tone_score, \
-                 tone_label = EXCLUDED.tone_label, \
-                 article_count = EXCLUDED.article_count",
+            "INSERT INTO sentiment_scores (ticker, fetch_date, sentiment_score, sentiment_label) \
+             VALUES ($1, $2, $3, $4) \
+             ON CONFLICT (ticker, fetch_date) DO UPDATE SET \
+                 sentiment_score = EXCLUDED.sentiment_score, \
+                 sentiment_label = EXCLUDED.sentiment_label",
         )
         .bind(ticker)
         .bind(today)
         .bind(score_decimal)
         .bind(label)
-        .bind(scores.len() as i32)
         .execute(pool.as_ref())
         .await;
 
@@ -197,8 +264,10 @@ pub async fn compute_rss_tone(pool: Arc<sqlx::PgPool>) {
         }
     }
 
-    println!("[RSS Tone] Scored {stored} tickers from {} matched articles.",
-        ticker_scores.values().map(|v| v.len()).sum::<usize>());
+    println!(
+        "[RSS Tone] Scored {stored} tickers from {} matched articles.",
+        ticker_scores.values().map(|v| v.len()).sum::<usize>()
+    );
     crate::log_fetch(&pool, "rss_tone", None, "rss_tone_scores", "ok", None).await;
 }
 
@@ -231,9 +300,15 @@ fn score_text(words: &[&str]) -> f64 {
 
 /// Map tone score to label (same thresholds as AV sentiment_label).
 fn tone_label(score: f64) -> &'static str {
-    if score <= -0.35      { "Bearish" }
-    else if score <= -0.15 { "Somewhat-Bearish" }
-    else if score < 0.15   { "Neutral" }
-    else if score < 0.35   { "Somewhat-Bullish" }
-    else                   { "Bullish" }
+    if score <= -0.35 {
+        "Bearish"
+    } else if score <= -0.15 {
+        "Somewhat-Bearish"
+    } else if score < 0.15 {
+        "Neutral"
+    } else if score < 0.35 {
+        "Somewhat-Bullish"
+    } else {
+        "Bullish"
+    }
 }

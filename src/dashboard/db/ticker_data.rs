@@ -1,8 +1,8 @@
 use crate::error::SqlResultExt;
 use nisaba_engine::models::{
     AnalystRating, EarningsDate, FilingRow, FundamentalMetric, GdeltEvent, HoldingRow,
-    InsiderTradeRow, MacroIndicator, NewsArticle, PolymarketMarket, PriceRow,
-    RssArticle, RssToneScore, SentimentScore, ShortInterest,
+    InsiderTradeRow, MacroIndicator, NewsArticle, PolymarketMarket, PriceRow, RssArticle,
+    RssToneScore, SentimentScore, ShortInterest,
 };
 use sqlx::PgPool;
 use std::sync::Arc;
@@ -12,7 +12,10 @@ pub async fn fetch_prices(pool: Arc<PgPool>, ticker: String) -> Result<Vec<Price
         "SELECT ticker, date, open, high, low, close, volume \
          FROM price_data WHERE ticker = $1 ORDER BY date DESC LIMIT 100",
     )
-    .bind(&ticker).fetch_all(pool.as_ref()).await.ctx("fetch_prices")
+    .bind(&ticker)
+    .fetch_all(pool.as_ref())
+    .await
+    .ctx("fetch_prices")
 }
 
 pub async fn fetch_holdings(pool: Arc<PgPool>, ticker: String) -> Result<Vec<HoldingRow>, String> {
@@ -20,7 +23,10 @@ pub async fn fetch_holdings(pool: Arc<PgPool>, ticker: String) -> Result<Vec<Hol
         "SELECT institution_name, report_period, shares_held, market_value, investment_discretion \
          FROM institutional_holdings WHERE ticker = $1 ORDER BY shares_held DESC LIMIT 10",
     )
-    .bind(&ticker).fetch_all(pool.as_ref()).await.ctx("fetch_holdings")
+    .bind(&ticker)
+    .fetch_all(pool.as_ref())
+    .await
+    .ctx("fetch_holdings")
 }
 
 pub async fn fetch_8k_filings(pool: Arc<PgPool>, ticker: String) -> Result<Vec<FilingRow>, String> {
@@ -29,17 +35,26 @@ pub async fn fetch_8k_filings(pool: Arc<PgPool>, ticker: String) -> Result<Vec<F
          FROM filings WHERE ticker = $1 AND form_type = '8-K' \
          ORDER BY filed_date DESC LIMIT 10",
     )
-    .bind(&ticker).fetch_all(pool.as_ref()).await.ctx("fetch_8k_filings")
+    .bind(&ticker)
+    .fetch_all(pool.as_ref())
+    .await
+    .ctx("fetch_8k_filings")
 }
 
-pub async fn fetch_insider_trades(pool: Arc<PgPool>, ticker: String) -> Result<Vec<InsiderTradeRow>, String> {
+pub async fn fetch_insider_trades(
+    pool: Arc<PgPool>,
+    ticker: String,
+) -> Result<Vec<InsiderTradeRow>, String> {
     sqlx::query_as::<_, InsiderTradeRow>(
         "SELECT ticker, insider_name, insider_title, transaction_date, \
          transaction_type, shares, price_per_share \
          FROM insider_trades WHERE ticker = $1 \
          ORDER BY transaction_date DESC LIMIT 20",
     )
-    .bind(&ticker).fetch_all(pool.as_ref()).await.ctx("fetch_insider_trades")
+    .bind(&ticker)
+    .fetch_all(pool.as_ref())
+    .await
+    .ctx("fetch_insider_trades")
 }
 
 pub async fn fetch_news(pool: Arc<PgPool>, ticker: String) -> Result<Vec<NewsArticle>, String> {
@@ -48,7 +63,10 @@ pub async fn fetch_news(pool: Arc<PgPool>, ticker: String) -> Result<Vec<NewsArt
          FROM news_articles WHERE ticker = $1 \
          ORDER BY published_at DESC LIMIT 30",
     )
-    .bind(&ticker).fetch_all(pool.as_ref()).await.ctx("fetch_news")
+    .bind(&ticker)
+    .fetch_all(pool.as_ref())
+    .await
+    .ctx("fetch_news")
 }
 
 pub async fn fetch_polymarket(pool: Arc<PgPool>) -> Result<Vec<PolymarketMarket>, String> {
@@ -57,7 +75,9 @@ pub async fn fetch_polymarket(pool: Arc<PgPool>) -> Result<Vec<PolymarketMarket>
          FROM polymarket_markets WHERE active = true \
          ORDER BY volume DESC NULLS LAST LIMIT 10",
     )
-    .fetch_all(pool.as_ref()).await.ctx("fetch_polymarket")
+    .fetch_all(pool.as_ref())
+    .await
+    .ctx("fetch_polymarket")
 }
 
 pub async fn fetch_gdelt(pool: Arc<PgPool>) -> Result<Vec<GdeltEvent>, String> {
@@ -65,7 +85,9 @@ pub async fn fetch_gdelt(pool: Arc<PgPool>) -> Result<Vec<GdeltEvent>, String> {
         "SELECT id, url, title, source_country, tone, themes, locations, domain, published_at \
          FROM gdelt_events ORDER BY published_at DESC LIMIT 30",
     )
-    .fetch_all(pool.as_ref()).await.ctx("fetch_gdelt")
+    .fetch_all(pool.as_ref())
+    .await
+    .ctx("fetch_gdelt")
 }
 
 pub async fn fetch_rss_articles(pool: Arc<PgPool>) -> Result<Vec<RssArticle>, String> {
@@ -73,47 +95,69 @@ pub async fn fetch_rss_articles(pool: Arc<PgPool>) -> Result<Vec<RssArticle>, St
         "SELECT feed_source, category, headline, summary, link, published_at \
          FROM rss_articles ORDER BY published_at DESC LIMIT 50",
     )
-    .fetch_all(pool.as_ref()).await.ctx("fetch_rss_articles")
+    .fetch_all(pool.as_ref())
+    .await
+    .ctx("fetch_rss_articles")
 }
 
-pub async fn fetch_analyst_rating(pool: Arc<PgPool>, ticker: String) -> Result<Option<AnalystRating>, String> {
+pub async fn fetch_analyst_rating(
+    pool: Arc<PgPool>,
+    ticker: String,
+) -> Result<Option<AnalystRating>, String> {
     sqlx::query_as::<_, AnalystRating>(
         "SELECT ticker, period, strong_buy, buy, hold, sell, strong_sell \
          FROM analyst_ratings WHERE ticker = $1 \
          ORDER BY period DESC LIMIT 1",
     )
     .bind(&ticker)
-    .fetch_optional(pool.as_ref()).await.ctx("fetch_analyst_rating")
+    .fetch_optional(pool.as_ref())
+    .await
+    .ctx("fetch_analyst_rating")
 }
 
-pub async fn fetch_sentiment(pool: Arc<PgPool>, ticker: String) -> Result<Option<SentimentScore>, String> {
+pub async fn fetch_sentiment(
+    pool: Arc<PgPool>,
+    ticker: String,
+) -> Result<Option<SentimentScore>, String> {
     sqlx::query_as::<_, SentimentScore>(
         "SELECT ticker, fetch_date, sentiment_score, sentiment_label \
          FROM sentiment_scores WHERE ticker = $1 \
          ORDER BY fetch_date DESC LIMIT 1",
     )
     .bind(&ticker)
-    .fetch_optional(pool.as_ref()).await.ctx("fetch_sentiment")
+    .fetch_optional(pool.as_ref())
+    .await
+    .ctx("fetch_sentiment")
 }
 
-pub async fn fetch_short_interest(pool: Arc<PgPool>, ticker: String) -> Result<Option<ShortInterest>, String> {
+pub async fn fetch_short_interest(
+    pool: Arc<PgPool>,
+    ticker: String,
+) -> Result<Option<ShortInterest>, String> {
     sqlx::query_as::<_, ShortInterest>(
         "SELECT ticker, settlement_date, short_volume, total_volume, short_pct \
          FROM short_interest WHERE ticker = $1 \
          ORDER BY settlement_date DESC LIMIT 1",
     )
     .bind(&ticker)
-    .fetch_optional(pool.as_ref()).await.ctx("fetch_short_interest")
+    .fetch_optional(pool.as_ref())
+    .await
+    .ctx("fetch_short_interest")
 }
 
-pub async fn fetch_rss_tone(pool: Arc<PgPool>, ticker: String) -> Result<Option<RssToneScore>, String> {
+pub async fn fetch_rss_tone(
+    pool: Arc<PgPool>,
+    ticker: String,
+) -> Result<Option<RssToneScore>, String> {
     sqlx::query_as::<_, RssToneScore>(
         "SELECT ticker, score_date, tone_score, tone_label, article_count \
          FROM rss_tone_scores WHERE ticker = $1 \
          ORDER BY score_date DESC LIMIT 1",
     )
     .bind(&ticker)
-    .fetch_optional(pool.as_ref()).await.ctx("fetch_rss_tone")
+    .fetch_optional(pool.as_ref())
+    .await
+    .ctx("fetch_rss_tone")
 }
 
 #[allow(dead_code)] // kept for future watchlist-wide earnings calendar view
@@ -123,18 +167,25 @@ pub async fn fetch_all_earnings(pool: Arc<PgPool>) -> Result<Vec<EarningsDate>, 
          FROM earnings_dates \
          ORDER BY earnings_date ASC",
     )
-    .fetch_all(pool.as_ref()).await.ctx("fetch_all_earnings")
+    .fetch_all(pool.as_ref())
+    .await
+    .ctx("fetch_all_earnings")
 }
 
 /// Fetch earnings for a specific ticker only.
-pub async fn fetch_ticker_earnings(pool: Arc<PgPool>, ticker: String) -> Result<Vec<EarningsDate>, String> {
+pub async fn fetch_ticker_earnings(
+    pool: Arc<PgPool>,
+    ticker: String,
+) -> Result<Vec<EarningsDate>, String> {
     sqlx::query_as::<_, EarningsDate>(
         "SELECT ticker, earnings_date, eps_estimate, eps_actual, revenue_estimate \
          FROM earnings_dates WHERE ticker = $1 \
          ORDER BY earnings_date ASC",
     )
     .bind(&ticker)
-    .fetch_all(pool.as_ref()).await.ctx("fetch_ticker_earnings")
+    .fetch_all(pool.as_ref())
+    .await
+    .ctx("fetch_ticker_earnings")
 }
 
 pub async fn fetch_fundamentals(
@@ -188,7 +239,9 @@ pub async fn fetch_macro_indicators(pool: Arc<PgPool>) -> Result<Vec<MacroIndica
          UNION ALL
          SELECT series_id, series_name, obs_date, value FROM cpi_yoy",
     )
-    .fetch_all(pool.as_ref()).await.ctx("fetch_macro_indicators")
+    .fetch_all(pool.as_ref())
+    .await
+    .ctx("fetch_macro_indicators")
 }
 
 pub async fn fetch_fear_greed() -> Result<(f32, String), String> {

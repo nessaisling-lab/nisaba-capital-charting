@@ -33,9 +33,16 @@ impl Planet {
     /// The 10 classical planets used by the Meeus fallback engine.
     pub fn all_classical() -> &'static [Planet] {
         &[
-            Planet::Sun, Planet::Moon, Planet::Mercury, Planet::Venus,
-            Planet::Mars, Planet::Jupiter, Planet::Saturn,
-            Planet::Uranus, Planet::Neptune, Planet::Pluto,
+            Planet::Sun,
+            Planet::Moon,
+            Planet::Mercury,
+            Planet::Venus,
+            Planet::Mars,
+            Planet::Jupiter,
+            Planet::Saturn,
+            Planet::Uranus,
+            Planet::Neptune,
+            Planet::Pluto,
         ]
     }
 
@@ -43,47 +50,56 @@ impl Planet {
     /// Requires Swiss Ephemeris for the last 3.
     pub fn all() -> &'static [Planet] {
         &[
-            Planet::Sun, Planet::Moon, Planet::Mercury, Planet::Venus,
-            Planet::Mars, Planet::Jupiter, Planet::Saturn,
-            Planet::Uranus, Planet::Neptune, Planet::Pluto,
-            Planet::NorthNode, Planet::SouthNode, Planet::Chiron,
+            Planet::Sun,
+            Planet::Moon,
+            Planet::Mercury,
+            Planet::Venus,
+            Planet::Mars,
+            Planet::Jupiter,
+            Planet::Saturn,
+            Planet::Uranus,
+            Planet::Neptune,
+            Planet::Pluto,
+            Planet::NorthNode,
+            Planet::SouthNode,
+            Planet::Chiron,
         ]
     }
 
     pub fn name(self) -> &'static str {
         match self {
-            Planet::Sun       => "Sun",
-            Planet::Moon      => "Moon",
-            Planet::Mercury   => "Mercury",
-            Planet::Venus     => "Venus",
-            Planet::Mars      => "Mars",
-            Planet::Jupiter   => "Jupiter",
-            Planet::Saturn    => "Saturn",
-            Planet::Uranus    => "Uranus",
-            Planet::Neptune   => "Neptune",
-            Planet::Pluto     => "Pluto",
+            Planet::Sun => "Sun",
+            Planet::Moon => "Moon",
+            Planet::Mercury => "Mercury",
+            Planet::Venus => "Venus",
+            Planet::Mars => "Mars",
+            Planet::Jupiter => "Jupiter",
+            Planet::Saturn => "Saturn",
+            Planet::Uranus => "Uranus",
+            Planet::Neptune => "Neptune",
+            Planet::Pluto => "Pluto",
             Planet::NorthNode => "NorthNode",
             Planet::SouthNode => "SouthNode",
-            Planet::Chiron    => "Chiron",
+            Planet::Chiron => "Chiron",
         }
     }
 
     pub fn from_name(s: &str) -> Option<Planet> {
         match s {
-            "Sun"       => Some(Planet::Sun),
-            "Moon"      => Some(Planet::Moon),
-            "Mercury"   => Some(Planet::Mercury),
-            "Venus"     => Some(Planet::Venus),
-            "Mars"      => Some(Planet::Mars),
-            "Jupiter"   => Some(Planet::Jupiter),
-            "Saturn"    => Some(Planet::Saturn),
-            "Uranus"    => Some(Planet::Uranus),
-            "Neptune"   => Some(Planet::Neptune),
-            "Pluto"     => Some(Planet::Pluto),
+            "Sun" => Some(Planet::Sun),
+            "Moon" => Some(Planet::Moon),
+            "Mercury" => Some(Planet::Mercury),
+            "Venus" => Some(Planet::Venus),
+            "Mars" => Some(Planet::Mars),
+            "Jupiter" => Some(Planet::Jupiter),
+            "Saturn" => Some(Planet::Saturn),
+            "Uranus" => Some(Planet::Uranus),
+            "Neptune" => Some(Planet::Neptune),
+            "Pluto" => Some(Planet::Pluto),
             "NorthNode" => Some(Planet::NorthNode),
             "SouthNode" => Some(Planet::SouthNode),
-            "Chiron"    => Some(Planet::Chiron),
-            _           => None,
+            "Chiron" => Some(Planet::Chiron),
+            _ => None,
         }
     }
 
@@ -107,11 +123,10 @@ pub fn date_to_jdn(year: i32, month: u32, day: u32, hour_ut: f64) -> f64 {
         (year, month)
     };
     let a = (y as f64 / 100.0).floor();
-    let b = 2.0 - a + (a / 4.0).floor();   // Gregorian correction
+    let b = 2.0 - a + (a / 4.0).floor(); // Gregorian correction
     let day_frac = day as f64 + hour_ut / 24.0;
-    (365.25 * (y as f64 + 4716.0)).floor()
-        + (30.6001 * (m as f64 + 1.0)).floor()
-        + day_frac + b - 1524.5
+    (365.25 * (y as f64 + 4716.0)).floor() + (30.6001 * (m as f64 + 1.0)).floor() + day_frac + b
+        - 1524.5
 }
 
 /// T = Julian centuries from J2000.0
@@ -125,7 +140,9 @@ pub fn norm360(deg: f64) -> f64 {
 }
 
 /// Degrees to radians
-fn deg2rad(d: f64) -> f64 { d * PI / 180.0 }
+fn deg2rad(d: f64) -> f64 {
+    d * PI / 180.0
+}
 
 // ---------------------------------------------------------------------------
 // Sun — Meeus Ch.25 (low-precision, ~0.01° accuracy)
@@ -166,10 +183,10 @@ pub fn moon_longitude(t: f64) -> f64 {
     // Longitude of ascending node
     let omega = norm360(125.0445 - 1934.1362 * t + 0.0020 * t2);
 
-    let m_r  = deg2rad(m);
+    let m_r = deg2rad(m);
     let ms_r = deg2rad(ms);
-    let f_r  = deg2rad(f);
-    let o_r  = deg2rad(omega);
+    let f_r = deg2rad(f);
+    let o_r = deg2rad(omega);
 
     // Principal terms (degrees)
     let sigma_l = 6.288750 * m_r.sin()
@@ -214,15 +231,16 @@ pub fn moon_longitude(t: f64) -> f64 {
         - 0.001129 * (deg2rad(omega) - deg2rad(lp)).sin();
 
     // Additive correction
-    let corr = -0.000918 * o_r.sin()
-        - 0.000895 * (2.0 * o_r).sin()
+    let corr = -0.000918 * o_r.sin() - 0.000895 * (2.0 * o_r).sin()
         + 0.000817 * (m_r + deg2rad(lp)).sin()
         + 0.000806 * (deg2rad(lp) + 2.0 * f_r).sin();
 
     norm360(lp + sigma_l + corr)
 }
 
-fn deg2deg(d: f64) -> f64 { d } // identity; avoids confusion in moon formula
+fn deg2deg(d: f64) -> f64 {
+    d
+} // identity; avoids confusion in moon formula
 
 // ---------------------------------------------------------------------------
 // Outer planets — VSOP87 mean elements (Meeus App. II, ~1° accuracy)
@@ -232,14 +250,14 @@ fn deg2deg(d: f64) -> f64 { d } // identity; avoids confusion in moon formula
 /// Format: (L0, L1) where L = L0 + L1*T  (degrees)
 /// These are mean longitudes (heliocentric), corrected to geocentric below.
 struct PlanetElements {
-    l: (f64, f64),  // mean longitude
-    a: f64,         // semi-major axis (AU)
-    e: (f64, f64),  // eccentricity
+    l: (f64, f64), // mean longitude
+    a: f64,        // semi-major axis (AU)
+    e: (f64, f64), // eccentricity
     #[allow(dead_code)]
-    i: (f64, f64),  // inclination (reserved for latitude calculations)
-    w: (f64, f64),  // argument of perihelion
+    i: (f64, f64), // inclination (reserved for latitude calculations)
+    w: (f64, f64), // argument of perihelion
     #[allow(dead_code)]
-    o: (f64, f64),  // longitude of ascending node (reserved for latitude calculations)
+    o: (f64, f64), // longitude of ascending node (reserved for latitude calculations)
 }
 
 fn elements(planet: Planet) -> PlanetElements {
@@ -309,7 +327,10 @@ fn elements(planet: Planet) -> PlanetElements {
             o: (110.30347, -37.33),
         },
         // Sun and Moon handled separately; nodes + Chiron require Swiss Ephemeris
-        _ => unreachable!("elements() called for {:?} — use Swiss Ephemeris bridge", planet),
+        _ => unreachable!(
+            "elements() called for {:?} — use Swiss Ephemeris bridge",
+            planet
+        ),
     }
 }
 
@@ -351,8 +372,7 @@ fn helio_to_geo(planet: Planet, t: f64, helio_lon: f64) -> f64 {
     let ms = norm360(357.52911 + t * (35999.05029 - t * 0.0001537));
     let ms_r = deg2rad(ms);
     // Earth's equation of center (approximate radius vector)
-    let r_earth = 1.000001018 * (1.0 - 0.016708634_f64.powi(2))
-        / (1.0 + 0.016708634 * ms_r.cos());
+    let r_earth = 1.000001018 * (1.0 - 0.016708634_f64.powi(2)) / (1.0 + 0.016708634 * ms_r.cos());
 
     // Planet's radius vector (simplified from mean elements)
     let e = el.e.0;
@@ -363,8 +383,7 @@ fn helio_to_geo(planet: Planet, t: f64, helio_lon: f64) -> f64 {
     let delta_r_rad = deg2rad(delta_r);
 
     // Approximate geocentric longitude correction
-    let correction = (r_earth * delta_r_rad.sin())
-        .atan2(helio_r - r_earth * delta_r_rad.cos());
+    let correction = (r_earth * delta_r_rad.sin()).atan2(helio_r - r_earth * delta_r_rad.cos());
     let correction_deg = correction * 180.0 / PI;
 
     norm360(helio_lon + 180.0 + correction_deg)
@@ -376,10 +395,13 @@ fn helio_to_geo(planet: Planet, t: f64, helio_lon: f64) -> f64 {
 
 pub fn planet_longitude(planet: Planet, t: f64) -> f64 {
     match planet {
-        Planet::Sun  => sun_longitude(t),
+        Planet::Sun => sun_longitude(t),
         Planet::Moon => moon_longitude(t),
         Planet::NorthNode | Planet::SouthNode | Planet::Chiron => {
-            panic!("planet_longitude() cannot compute {:?} — use Swiss Ephemeris bridge", planet);
+            panic!(
+                "planet_longitude() cannot compute {:?} — use Swiss Ephemeris bridge",
+                planet
+            );
         }
         other => {
             let helio = heliocentric_longitude(other, t);
@@ -400,17 +422,24 @@ pub fn planet_longitude(planet: Planet, t: f64) -> f64 {
 /// (which gets speed directly from `Position.longitude_speed`).
 pub fn is_retrograde(planet: Planet, jdn: f64) -> bool {
     if planet.needs_swiss_eph() {
-        panic!("is_retrograde() cannot compute {:?} — use Swiss Ephemeris bridge", planet);
+        panic!(
+            "is_retrograde() cannot compute {:?} — use Swiss Ephemeris bridge",
+            planet
+        );
     }
-    let t_now  = jdn_to_t(jdn);
+    let t_now = jdn_to_t(jdn);
     let t_prev = jdn_to_t(jdn - 1.0);
-    let lon_now  = planet_longitude(planet, t_now);
+    let lon_now = planet_longitude(planet, t_now);
     let lon_prev = planet_longitude(planet, t_prev);
 
     // Handle wrap-around: if difference > 180° the planet crossed 0°/360°
     let mut diff = lon_now - lon_prev;
-    if diff > 180.0  { diff -= 360.0; }
-    if diff < -180.0 { diff += 360.0; }
+    if diff > 180.0 {
+        diff -= 360.0;
+    }
+    if diff < -180.0 {
+        diff += 360.0;
+    }
 
     diff < 0.0
 }
@@ -427,15 +456,15 @@ pub fn moon_phase_angle(t: f64) -> f64 {
 /// Human-readable moon phase name from phase angle.
 pub fn moon_phase_name(angle: f64) -> &'static str {
     match angle as u32 {
-        0..=29    => "New Moon",
-        30..=89   => "Waxing Crescent",
-        90..=119  => "First Quarter",
+        0..=29 => "New Moon",
+        30..=89 => "Waxing Crescent",
+        90..=119 => "First Quarter",
         120..=179 => "Waxing Gibbous",
         180..=209 => "Full Moon",
         210..=269 => "Waning Gibbous",
         270..=299 => "Last Quarter",
         300..=359 => "Waning Crescent",
-        _         => "New Moon",
+        _ => "New Moon",
     }
 }
 
@@ -446,9 +475,18 @@ pub fn moon_phase_name(angle: f64) -> &'static str {
 /// Convert ecliptic longitude to zodiac sign + degree within that sign.
 pub fn longitude_to_sign(lon: f64) -> (&'static str, f64) {
     const SIGNS: &[&str] = &[
-        "Aries", "Taurus", "Gemini", "Cancer",
-        "Leo", "Virgo", "Libra", "Scorpio",
-        "Sagittarius", "Capricorn", "Aquarius", "Pisces",
+        "Aries",
+        "Taurus",
+        "Gemini",
+        "Cancer",
+        "Leo",
+        "Virgo",
+        "Libra",
+        "Scorpio",
+        "Sagittarius",
+        "Capricorn",
+        "Aquarius",
+        "Pisces",
     ];
     let lon = norm360(lon);
     let index = (lon / 30.0).floor() as usize;
@@ -461,10 +499,10 @@ pub fn longitude_to_sign(lon: f64) -> (&'static str, f64) {
 // ---------------------------------------------------------------------------
 
 pub struct PlanetSnapshot {
-    pub planet:     Planet,
-    pub longitude:  f64,
-    pub sign:       &'static str,
-    pub degree:     f64,
+    pub planet: Planet,
+    pub longitude: f64,
+    pub sign: &'static str,
+    pub degree: f64,
     pub retrograde: bool,
     /// Wave 9.I1 — equatorial declination in degrees. Required for
     /// out-of-bounds detection (|δ| > 23.4367°) and parallel aspects.
@@ -510,16 +548,26 @@ pub fn is_out_of_bounds(declination: f64) -> bool {
 /// use the Swiss Ephemeris bridge.
 pub fn snapshot_all(jdn: f64) -> Vec<PlanetSnapshot> {
     let t = jdn_to_t(jdn);
-    Planet::all_classical().iter().map(|&planet| {
-        let longitude  = planet_longitude(planet, t);
-        let (sign, degree) = longitude_to_sign(longitude);
-        let retrograde = match planet {
-            Planet::Sun | Planet::Moon => false,  // never retrograde
-            other => is_retrograde(other, jdn),
-        };
-        let declination = ecliptic_to_declination(longitude, 0.0);
-        PlanetSnapshot { planet, longitude, sign, degree, retrograde, declination }
-    }).collect()
+    Planet::all_classical()
+        .iter()
+        .map(|&planet| {
+            let longitude = planet_longitude(planet, t);
+            let (sign, degree) = longitude_to_sign(longitude);
+            let retrograde = match planet {
+                Planet::Sun | Planet::Moon => false, // never retrograde
+                other => is_retrograde(other, jdn),
+            };
+            let declination = ecliptic_to_declination(longitude, 0.0);
+            PlanetSnapshot {
+                planet,
+                longitude,
+                sign,
+                degree,
+                retrograde,
+                declination,
+            }
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -534,7 +582,10 @@ mod tests {
     fn test_jdn_j2000() {
         // J2000.0 = Jan 1.5, 2000 = JDN 2451545.0
         let jdn = date_to_jdn(2000, 1, 1, 12.0);
-        assert!((jdn - 2_451_545.0).abs() < 0.001, "JDN for J2000.0 off: {jdn}");
+        assert!(
+            (jdn - 2_451_545.0).abs() < 0.001,
+            "JDN for J2000.0 off: {jdn}"
+        );
     }
 
     #[test]
@@ -542,7 +593,10 @@ mod tests {
         // Sun longitude on Jan 1, 2000 should be ~280° (Capricorn ~10°)
         let t = jdn_to_t(date_to_jdn(2000, 1, 1, 12.0));
         let lon = sun_longitude(t);
-        assert!(lon > 270.0 && lon < 290.0, "Sun lon at J2000 unexpected: {lon}");
+        assert!(
+            lon > 270.0 && lon < 290.0,
+            "Sun lon at J2000 unexpected: {lon}"
+        );
     }
 
     #[test]
@@ -561,8 +615,8 @@ mod tests {
 
     #[test]
     fn test_moon_phase_names() {
-        assert_eq!(moon_phase_name(0.0),   "New Moon");
-        assert_eq!(moon_phase_name(90.0),  "First Quarter");
+        assert_eq!(moon_phase_name(0.0), "New Moon");
+        assert_eq!(moon_phase_name(90.0), "First Quarter");
         assert_eq!(moon_phase_name(180.0), "Full Moon");
         assert_eq!(moon_phase_name(270.0), "Last Quarter");
     }
@@ -573,24 +627,32 @@ mod tests {
     fn test_declination_equinox_solstice() {
         // Aries 0° (vernal equinox point) → δ = 0
         let dec = ecliptic_to_declination(0.0, 0.0);
-        assert!(dec.abs() < 0.01, "Aries 0° declination should be 0, got {dec}");
+        assert!(
+            dec.abs() < 0.01,
+            "Aries 0° declination should be 0, got {dec}"
+        );
 
         // Libra 0° (autumnal equinox point) → δ = 0
         let dec = ecliptic_to_declination(180.0, 0.0);
-        assert!(dec.abs() < 0.01, "Libra 0° declination should be 0, got {dec}");
+        assert!(
+            dec.abs() < 0.01,
+            "Libra 0° declination should be 0, got {dec}"
+        );
 
         // Cancer 0° (summer solstice) → δ = +ε ≈ +23.44
         let dec = ecliptic_to_declination(90.0, 0.0);
         assert!(
             (dec - OBLIQUITY_J2000).abs() < 0.01,
-            "Cancer 0° declination should be +ε ({}), got {dec}", OBLIQUITY_J2000,
+            "Cancer 0° declination should be +ε ({}), got {dec}",
+            OBLIQUITY_J2000,
         );
 
         // Capricorn 0° (winter solstice) → δ = -ε ≈ -23.44
         let dec = ecliptic_to_declination(270.0, 0.0);
         assert!(
             (dec + OBLIQUITY_J2000).abs() < 0.01,
-            "Capricorn 0° declination should be -ε ({}), got {dec}", -OBLIQUITY_J2000,
+            "Capricorn 0° declination should be -ε ({}), got {dec}",
+            -OBLIQUITY_J2000,
         );
     }
 

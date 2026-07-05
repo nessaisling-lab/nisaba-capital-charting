@@ -14,24 +14,28 @@
 //! incrementally across views.
 #![allow(dead_code)]
 
+use iced::font::{Family, Stretch, Style, Weight};
 use iced::Font;
-use iced::font::{Family, Weight, Style, Stretch};
 
 // ---------------------------------------------------------------------------
 // Raw font bytes (embedded at compile time)
 // ---------------------------------------------------------------------------
 
-pub const FRAUNCES_BYTES: &[u8] =
-    include_bytes!("../../assets/fonts/Fraunces-Variable.ttf");
+pub const CINZEL_DEC_REG_BYTES: &[u8] =
+    include_bytes!("../../assets/fonts/CinzelDecorative-Regular.ttf");
 
-pub const SOURCE_SERIF_BYTES: &[u8] =
-    include_bytes!("../../assets/fonts/SourceSerif4-Variable.ttf");
+pub const CINZEL_DEC_BOLD_BYTES: &[u8] =
+    include_bytes!("../../assets/fonts/CinzelDecorative-Bold.ttf");
 
-pub const INTER_REGULAR_BYTES: &[u8] =
-    include_bytes!("../../assets/fonts/Inter-Regular.ttf");
+pub const SPECTRAL_REG_BYTES: &[u8] = include_bytes!("../../assets/fonts/Spectral-Regular.ttf");
 
-pub const INTER_SEMIBOLD_BYTES: &[u8] =
-    include_bytes!("../../assets/fonts/Inter-SemiBold.ttf");
+pub const SPECTRAL_BOLD_BYTES: &[u8] = include_bytes!("../../assets/fonts/Spectral-SemiBold.ttf");
+
+pub const SPECTRAL_ITALIC_BYTES: &[u8] = include_bytes!("../../assets/fonts/Spectral-Italic.ttf");
+
+pub const INTER_REGULAR_BYTES: &[u8] = include_bytes!("../../assets/fonts/Inter-Regular.ttf");
+
+pub const INTER_SEMIBOLD_BYTES: &[u8] = include_bytes!("../../assets/fonts/Inter-SemiBold.ttf");
 
 pub const MONO_REGULAR_BYTES: &[u8] =
     include_bytes!("../../assets/fonts/JetBrainsMono-Regular.ttf");
@@ -40,36 +44,33 @@ pub const MONO_REGULAR_BYTES: &[u8] =
 // Font constants — use these throughout the dashboard
 // ---------------------------------------------------------------------------
 
-/// Fraunces SemiBold — page titles, section headings, tab labels.
-/// Ornate display serif with optical size axis for the Renaissance book feel.
+/// Cinzel Decorative — page titles, section headings, tab labels.
 pub const DISPLAY: Font = Font {
-    family: Family::Name("Fraunces"),
-    weight: Weight::Semibold,
-    stretch: Stretch::Normal,
-    style: Style::Normal,
-};
-
-/// Fraunces Bold — active tab labels, emphasized headings (v9.3).
-/// Same family as DISPLAY but heavier weight for active state emphasis.
-pub const DISPLAY_BOLD: Font = Font {
-    family: Family::Name("Fraunces"),
-    weight: Weight::Bold,
-    stretch: Stretch::Normal,
-    style: Style::Normal,
-};
-
-/// Source Serif 4 Regular — body text, descriptions, labels.
-/// Readable workhorse serif for sustained reading.
-pub const BODY: Font = Font {
-    family: Family::Name("Source Serif 4"),
+    family: Family::Name("Cinzel Decorative"),
     weight: Weight::Normal,
     stretch: Stretch::Normal,
     style: Style::Normal,
 };
 
-/// Source Serif 4 SemiBold — emphasized body text, bold labels.
+/// Cinzel Decorative Bold — active tab labels, emphasized headings.
+pub const DISPLAY_BOLD: Font = Font {
+    family: Family::Name("Cinzel Decorative"),
+    weight: Weight::Bold,
+    stretch: Stretch::Normal,
+    style: Style::Normal,
+};
+
+/// Spectral Regular — body text, descriptions, labels.
+pub const BODY: Font = Font {
+    family: Family::Name("Spectral"),
+    weight: Weight::Normal,
+    stretch: Stretch::Normal,
+    style: Style::Normal,
+};
+
+/// Spectral SemiBold — emphasized body text, bold labels.
 pub const BODY_BOLD: Font = Font {
-    family: Family::Name("Source Serif 4"),
+    family: Family::Name("Spectral"),
     weight: Weight::Semibold,
     stretch: Stretch::Normal,
     style: Style::Normal,

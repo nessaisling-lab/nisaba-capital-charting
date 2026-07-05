@@ -83,7 +83,15 @@ pub async fn fetch_all_finnhub(
             }
             Err(e) => {
                 eprintln!("[{ticker}] Finnhub news error (skipping): {e:#}");
-                crate::log_fetch(&pool, "finnhub", Some(ticker), "news", "error", Some(&e.to_string())).await;
+                crate::log_fetch(
+                    &pool,
+                    "finnhub",
+                    Some(ticker),
+                    "news",
+                    "error",
+                    Some(&e.to_string()),
+                )
+                .await;
             }
         }
     }
@@ -96,7 +104,15 @@ pub async fn fetch_all_finnhub(
         }
         Err(e) => {
             eprintln!("[earnings] Finnhub earnings error (skipping): {e:#}");
-            crate::log_fetch(&pool, "finnhub", None, "earnings", "error", Some(&e.to_string())).await;
+            crate::log_fetch(
+                &pool,
+                "finnhub",
+                None,
+                "earnings",
+                "error",
+                Some(&e.to_string()),
+            )
+            .await;
         }
     }
 
@@ -105,11 +121,27 @@ pub async fn fetch_all_finnhub(
         match fetch_finnhub_recommendations(ticker, &pool, &client, &finnhub_key).await {
             Ok(n) => {
                 println!("[{ticker}] Finnhub recommendations: {n} new rows");
-                crate::log_fetch(&pool, "finnhub", Some(ticker), "recommendations", "ok", None).await;
+                crate::log_fetch(
+                    &pool,
+                    "finnhub",
+                    Some(ticker),
+                    "recommendations",
+                    "ok",
+                    None,
+                )
+                .await;
             }
             Err(e) => {
                 eprintln!("[{ticker}] Finnhub recommendations error (skipping): {e:#}");
-                crate::log_fetch(&pool, "finnhub", Some(ticker), "recommendations", "error", Some(&e.to_string())).await;
+                crate::log_fetch(
+                    &pool,
+                    "finnhub",
+                    Some(ticker),
+                    "recommendations",
+                    "error",
+                    Some(&e.to_string()),
+                )
+                .await;
             }
         }
     }
@@ -144,15 +176,17 @@ async fn enrich_sectors(
         return;
     }
 
-    println!("[Finnhub] Enriching sector data for {} tickers...", missing.len());
+    println!(
+        "[Finnhub] Enriching sector data for {} tickers...",
+        missing.len()
+    );
     let mut enriched = 0u32;
 
     for ticker in &missing {
         limiter.until_ready().await;
 
-        let url = format!(
-            "https://finnhub.io/api/v1/stock/profile2?symbol={ticker}&token={finnhub_key}"
-        );
+        let url =
+            format!("https://finnhub.io/api/v1/stock/profile2?symbol={ticker}&token={finnhub_key}");
 
         let resp = match client.get(&url).send().await {
             Ok(r) => r,
@@ -178,83 +212,154 @@ async fn enrich_sectors(
         // Map Finnhub industry to a broad sector classification
         let sector = finnhub_industry_to_sector(&industry);
 
-        let _ = sqlx::query(
-            "UPDATE company_metadata SET sector = $1, industry = $2 WHERE ticker = $3",
-        )
-        .bind(&sector)
-        .bind(&industry)
-        .bind(ticker)
-        .execute(pool)
-        .await;
+        let _ =
+            sqlx::query("UPDATE company_metadata SET sector = $1, industry = $2 WHERE ticker = $3")
+                .bind(&sector)
+                .bind(&industry)
+                .bind(ticker)
+                .execute(pool)
+                .await;
 
         enriched += 1;
     }
 
-    println!("[Finnhub] Sector enrichment: {enriched}/{} tickers updated.", missing.len());
+    println!(
+        "[Finnhub] Sector enrichment: {enriched}/{} tickers updated.",
+        missing.len()
+    );
 }
 
 /// Map Finnhub's ~70 industry categories to ~11 GICS-like sectors.
 fn finnhub_industry_to_sector(industry: &str) -> String {
     match industry {
         // Technology
-        "Technology" | "Semiconductors" | "Software" | "Internet Content & Information"
-        | "Information Technology Services" | "Electronic Components"
-        | "Computer Hardware" | "Scientific & Technical Instruments"
-        | "Communication Equipment" | "Consumer Electronics" => "Technology",
+        "Technology"
+        | "Semiconductors"
+        | "Software"
+        | "Internet Content & Information"
+        | "Information Technology Services"
+        | "Electronic Components"
+        | "Computer Hardware"
+        | "Scientific & Technical Instruments"
+        | "Communication Equipment"
+        | "Consumer Electronics" => "Technology",
 
         // Healthcare
-        "Biotechnology" | "Drug Manufacturers" | "Medical Devices"
-        | "Health Information Services" | "Medical Instruments & Supplies"
-        | "Diagnostics & Research" | "Healthcare Plans" | "Medical Care Facilities"
-        | "Pharmaceutical Retailers" | "Medical Distribution" => "Healthcare",
+        "Biotechnology"
+        | "Drug Manufacturers"
+        | "Medical Devices"
+        | "Health Information Services"
+        | "Medical Instruments & Supplies"
+        | "Diagnostics & Research"
+        | "Healthcare Plans"
+        | "Medical Care Facilities"
+        | "Pharmaceutical Retailers"
+        | "Medical Distribution" => "Healthcare",
 
         // Financial Services
-        "Banks" | "Insurance" | "Capital Markets" | "Financial Data & Stock Exchanges"
-        | "Credit Services" | "Asset Management" | "Insurance Brokers"
-        | "Financial Conglomerates" | "Mortgage Finance" | "Shell Companies" => "Financial Services",
+        "Banks"
+        | "Insurance"
+        | "Capital Markets"
+        | "Financial Data & Stock Exchanges"
+        | "Credit Services"
+        | "Asset Management"
+        | "Insurance Brokers"
+        | "Financial Conglomerates"
+        | "Mortgage Finance"
+        | "Shell Companies" => "Financial Services",
 
         // Consumer Cyclical
-        "Auto Manufacturers" | "Restaurants" | "Apparel Retail" | "Home Improvement Retail"
-        | "Internet Retail" | "Specialty Retail" | "Leisure" | "Lodging"
-        | "Residential Construction" | "Auto Parts" | "Luxury Goods"
-        | "Gambling" | "Travel Services" | "Apparel Manufacturing" => "Consumer Cyclical",
+        "Auto Manufacturers"
+        | "Restaurants"
+        | "Apparel Retail"
+        | "Home Improvement Retail"
+        | "Internet Retail"
+        | "Specialty Retail"
+        | "Leisure"
+        | "Lodging"
+        | "Residential Construction"
+        | "Auto Parts"
+        | "Luxury Goods"
+        | "Gambling"
+        | "Travel Services"
+        | "Apparel Manufacturing" => "Consumer Cyclical",
 
         // Consumer Defensive
-        "Beverages" | "Household & Personal Products" | "Packaged Foods"
-        | "Tobacco" | "Discount Stores" | "Grocery Stores"
-        | "Farm Products" | "Food Distribution" | "Education & Training Services" => "Consumer Defensive",
+        "Beverages"
+        | "Household & Personal Products"
+        | "Packaged Foods"
+        | "Tobacco"
+        | "Discount Stores"
+        | "Grocery Stores"
+        | "Farm Products"
+        | "Food Distribution"
+        | "Education & Training Services" => "Consumer Defensive",
 
         // Industrials
-        "Aerospace & Defense" | "Industrial Distribution" | "Railroads"
-        | "Trucking" | "Waste Management" | "Consulting Services"
-        | "Engineering & Construction" | "Building Products & Equipment"
-        | "Airlines" | "Marine Shipping" | "Rental & Leasing Services"
-        | "Staffing & Employment Services" | "Integrated Freight & Logistics"
-        | "Conglomerates" | "Security & Protection Services" | "Specialty Business Services" => "Industrials",
+        "Aerospace & Defense"
+        | "Industrial Distribution"
+        | "Railroads"
+        | "Trucking"
+        | "Waste Management"
+        | "Consulting Services"
+        | "Engineering & Construction"
+        | "Building Products & Equipment"
+        | "Airlines"
+        | "Marine Shipping"
+        | "Rental & Leasing Services"
+        | "Staffing & Employment Services"
+        | "Integrated Freight & Logistics"
+        | "Conglomerates"
+        | "Security & Protection Services"
+        | "Specialty Business Services" => "Industrials",
 
         // Energy
-        "Oil & Gas" | "Oil & Gas E&P" | "Oil & Gas Midstream"
-        | "Oil & Gas Integrated" | "Oil & Gas Refining & Marketing"
-        | "Oil & Gas Equipment & Services" | "Uranium" => "Energy",
+        "Oil & Gas"
+        | "Oil & Gas E&P"
+        | "Oil & Gas Midstream"
+        | "Oil & Gas Integrated"
+        | "Oil & Gas Refining & Marketing"
+        | "Oil & Gas Equipment & Services"
+        | "Uranium" => "Energy",
 
         // Utilities
-        "Utilities" | "Utilities - Regulated Electric" | "Utilities - Regulated Gas"
-        | "Utilities - Diversified" | "Utilities - Renewable"
+        "Utilities"
+        | "Utilities - Regulated Electric"
+        | "Utilities - Regulated Gas"
+        | "Utilities - Diversified"
+        | "Utilities - Renewable"
         | "Utilities - Independent Power Producers" => "Utilities",
 
         // Real Estate
-        "REIT" | "Real Estate" | "Real Estate Services"
-        | "Real Estate - Development" | "Real Estate - Diversified" => "Real Estate",
+        "REIT"
+        | "Real Estate"
+        | "Real Estate Services"
+        | "Real Estate - Development"
+        | "Real Estate - Diversified" => "Real Estate",
 
         // Communication Services
-        "Telecom Services" | "Entertainment" | "Publishing"
-        | "Broadcasting" | "Advertising Agencies" | "Electronic Gaming & Multimedia" => "Communication Services",
+        "Telecom Services"
+        | "Entertainment"
+        | "Publishing"
+        | "Broadcasting"
+        | "Advertising Agencies"
+        | "Electronic Gaming & Multimedia" => "Communication Services",
 
         // Basic Materials
-        "Gold" | "Silver" | "Copper" | "Steel" | "Chemicals"
-        | "Specialty Chemicals" | "Building Materials" | "Lumber & Wood Production"
-        | "Paper & Paper Products" | "Aluminum" | "Other Precious Metals & Mining"
-        | "Other Industrial Metals & Mining" | "Agricultural Inputs" | "Coking Coal" => "Basic Materials",
+        "Gold"
+        | "Silver"
+        | "Copper"
+        | "Steel"
+        | "Chemicals"
+        | "Specialty Chemicals"
+        | "Building Materials"
+        | "Lumber & Wood Production"
+        | "Paper & Paper Products"
+        | "Aluminum"
+        | "Other Precious Metals & Mining"
+        | "Other Industrial Metals & Mining"
+        | "Agricultural Inputs"
+        | "Coking Coal" => "Basic Materials",
 
         // Fallback: use the raw industry as the sector
         _ => return industry.to_string(),
@@ -272,48 +377,59 @@ pub(crate) async fn fetch_finnhub_news(
     client: &reqwest::Client,
     finnhub_key: &str,
 ) -> Result<u64> {
-    let to   = Utc::now();
-    let from = to - chrono::Duration::days(7);
-    let url  = format!(
-        "https://finnhub.io/api/v1/company-news\
-         ?symbol={ticker}&from={}&to={}&token={finnhub_key}",
-        from.format("%Y-%m-%d"),
-        to.format("%Y-%m-%d"),
-    );
-
-    let resp = client.get(&url).send().await
-        .context("Finnhub news request failed")?;
-
-    if !resp.status().is_success() {
-        anyhow::bail!("Finnhub news returned HTTP {}", resp.status());
-    }
-
-    let articles: Vec<FinnhubNewsItem> = resp.json().await
-        .context("Failed to parse Finnhub news response")?;
-
     let mut inserted = 0u64;
-    for item in articles {
-        if item.url.is_empty() { continue; }
+    let mut current_to = Utc::now();
+    
+    // Fetch 2 years of data in 1-year chunks (Finnhub limit is 1 year per request)
+    for _ in 0..2 {
+        let current_from = current_to - chrono::Duration::days(365);
+        let url = format!(
+            "https://finnhub.io/api/v1/company-news\
+             ?symbol={ticker}&from={}&to={}&token={finnhub_key}",
+            current_from.format("%Y-%m-%d"),
+            current_to.format("%Y-%m-%d"),
+        );
 
-        let published_at = chrono::DateTime::from_timestamp(item.datetime, 0)
-            .unwrap_or_else(Utc::now);
+        let resp = client
+            .get(&url)
+            .send()
+            .await;
 
-        let result = sqlx::query(
-            "INSERT INTO news_articles (ticker, headline, summary, source, url, published_at) \
-             VALUES ($1, $2, $3, $4, $5, $6) \
-             ON CONFLICT (ticker, url) DO NOTHING",
-        )
-        .bind(ticker)
-        .bind(&item.headline)
-        .bind(&item.summary)
-        .bind(&item.source)
-        .bind(&item.url)
-        .bind(published_at)
-        .execute(pool)
-        .await
-        .context("Failed to insert news article")?;
+        if let Ok(resp) = resp {
+            if resp.status().is_success() {
+                if let Ok(articles) = resp.json::<Vec<FinnhubNewsItem>>().await {
+                    for item in articles {
+                        if item.url.is_empty() {
+                            continue;
+                        }
 
-        inserted += result.rows_affected();
+                        let published_at =
+                            chrono::DateTime::from_timestamp(item.datetime, 0).unwrap_or_else(Utc::now);
+
+                        let result = sqlx::query(
+                            "INSERT INTO news_articles (ticker, headline, summary, source, url, published_at) \
+                             VALUES ($1, $2, $3, $4, $5, $6) \
+                             ON CONFLICT (ticker, url) DO NOTHING",
+                        )
+                        .bind(ticker)
+                        .bind(&item.headline)
+                        .bind(&item.summary)
+                        .bind(&item.source)
+                        .bind(&item.url)
+                        .bind(published_at)
+                        .execute(pool)
+                        .await;
+
+                        if let Ok(res) = result {
+                            inserted += res.rows_affected();
+                        }
+                    }
+                }
+            }
+        }
+        
+        // Move window back
+        current_to = current_from;
     }
 
     Ok(inserted)
@@ -325,38 +441,51 @@ async fn fetch_finnhub_earnings(
     finnhub_key: &str,
 ) -> Result<u64> {
     let from = Utc::now();
-    let to   = from + chrono::Duration::days(90);
-    let url  = format!(
+    let to = from + chrono::Duration::days(90);
+    let url = format!(
         "https://finnhub.io/api/v1/calendar/earnings\
          ?from={}&to={}&token={finnhub_key}",
         from.format("%Y-%m-%d"),
         to.format("%Y-%m-%d"),
     );
 
-    let resp = client.get(&url).send().await
+    let resp = client
+        .get(&url)
+        .send()
+        .await
         .context("Finnhub earnings request failed")?;
 
     if !resp.status().is_success() {
         anyhow::bail!("Finnhub earnings returned HTTP {}", resp.status());
     }
 
-    let data: FinnhubEarningsResponse = resp.json().await
+    let data: FinnhubEarningsResponse = resp
+        .json()
+        .await
         .context("Failed to parse Finnhub earnings response")?;
 
-    let watchlist_set: std::collections::HashSet<&str> = crate::watchlist().iter().copied().collect();
+    let watchlist_set: std::collections::HashSet<&str> =
+        crate::watchlist().iter().copied().collect();
     let mut inserted = 0u64;
 
     for item in data.earnings_calendar {
-        if !watchlist_set.contains(item.symbol.as_str()) { continue; }
-        let date_str     = match item.date { Some(d) => d, None => continue };
+        if !watchlist_set.contains(item.symbol.as_str()) {
+            continue;
+        }
+        let date_str = match item.date {
+            Some(d) => d,
+            None => continue,
+        };
         let earnings_date = match chrono::NaiveDate::parse_from_str(&date_str, "%Y-%m-%d") {
             Ok(d) => d,
             Err(_) => continue,
         };
 
-        let eps_estimate    = item.eps_estimate
+        let eps_estimate = item
+            .eps_estimate
             .and_then(|v| format!("{v:.4}").parse::<rust_decimal::Decimal>().ok());
-        let eps_actual      = item.eps_actual
+        let eps_actual = item
+            .eps_actual
             .and_then(|v| format!("{v:.4}").parse::<rust_decimal::Decimal>().ok());
         let revenue_estimate = item.revenue_estimate.map(|v| v as i64);
 
@@ -392,14 +521,19 @@ pub(crate) async fn fetch_finnhub_recommendations(
          ?symbol={ticker}&token={finnhub_key}"
     );
 
-    let resp = client.get(&url).send().await
+    let resp = client
+        .get(&url)
+        .send()
+        .await
         .context("Finnhub recommendations request failed")?;
 
     if !resp.status().is_success() {
         anyhow::bail!("Finnhub recommendations returned HTTP {}", resp.status());
     }
 
-    let recs: Vec<FinnhubRecommendation> = resp.json().await
+    let recs: Vec<FinnhubRecommendation> = resp
+        .json()
+        .await
         .context("Failed to parse Finnhub recommendations response")?;
 
     let rec = match recs.into_iter().next() {

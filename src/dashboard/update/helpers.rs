@@ -3,8 +3,10 @@ use iced::keyboard::{Key, Modifiers};
 use iced::Task;
 use std::sync::Arc;
 
-use nisaba_engine::astrology::ephemeris::{Planet, PlanetSnapshot, ecliptic_to_declination, longitude_to_sign};
-use nisaba_engine::astrology::natal::{NatalChart, compute_transit_score};
+use nisaba_engine::astrology::ephemeris::{
+    ecliptic_to_declination, longitude_to_sign, Planet, PlanetSnapshot,
+};
+use nisaba_engine::astrology::natal::{compute_transit_score, NatalChart};
 use nisaba_engine::models::{FundamentalMetric, LagrangeAlert, NatalPosition, PriceRow};
 
 use crate::db::{
@@ -76,7 +78,10 @@ impl Dashboard {
             // End = last day of (calendar_month + 2). Wrap year if needed.
             let mut end_year = self.calendar_year;
             let mut end_month = self.calendar_month + 3;
-            while end_month > 12 { end_month -= 12; end_year += 1; }
+            while end_month > 12 {
+                end_month -= 12;
+                end_year += 1;
+            }
             let end = chrono::NaiveDate::from_ymd_opt(end_year, end_month, 1)
                 .and_then(|d| d.pred_opt())
                 .unwrap_or(now);
@@ -91,52 +96,78 @@ impl Dashboard {
 
     /// Build an `AgentContext` from current dashboard state.
     pub(crate) fn build_agent_context(&self) -> crate::agents::AgentContext {
-        let price = self.rows.first()
+        let price = self
+            .rows
+            .first()
             .map(|r| r.close.to_string().parse::<f64>().unwrap_or(0.0));
 
         crate::agents::AgentContext {
             ticker: self.selected_ticker.clone(),
             fundamentals: self.fundamentals.clone(),
-            astro_score: self.astro_score.as_ref().and_then(|s| s.astro_score.map(|v| v as f64)),
-            astro_label: self.astro_score.as_ref().and_then(|s| s.astro_label.clone()),
+            astro_score: self
+                .astro_score
+                .as_ref()
+                .and_then(|s| s.astro_score.map(|v| v as f64)),
+            astro_label: self
+                .astro_score
+                .as_ref()
+                .and_then(|s| s.astro_label.clone()),
             dominant_theme: None,
             concordance: None,
             lagrange_score: self.indicators.as_ref().map(|ind| {
                 let (score, _, _) = crate::indicators::compute_lagrange_score(
-                    ind, &self.rows, &self.sentiment,
-                    &self.astro_score, &self.macro_data, &self.short_interest,
+                    ind,
+                    &self.rows,
+                    &self.sentiment,
+                    &self.astro_score,
+                    &self.macro_data,
+                    &self.short_interest,
                     &self.rss_tone,
                 );
                 score
             }),
             lagrange_label: self.indicators.as_ref().map(|ind| {
                 let (_, label, _) = crate::indicators::compute_lagrange_score(
-                    ind, &self.rows, &self.sentiment,
-                    &self.astro_score, &self.macro_data, &self.short_interest,
+                    ind,
+                    &self.rows,
+                    &self.sentiment,
+                    &self.astro_score,
+                    &self.macro_data,
+                    &self.short_interest,
                     &self.rss_tone,
                 );
                 label
             }),
             current_price: price,
-            mercury_rx: self.astro_score.as_ref().and_then(|s| s.mercury_rx).unwrap_or(false),
+            mercury_rx: self
+                .astro_score
+                .as_ref()
+                .and_then(|s| s.mercury_rx)
+                .unwrap_or(false),
             moon_phase: self.astro_score.as_ref().and_then(|s| s.moon_phase.clone()),
             // v10.0 "The Signal" — richer context
-            sector: None,   // TODO: populate from company_metadata when loaded
+            sector: None, // TODO: populate from company_metadata when loaded
             industry: None,
-            recent_headlines: self.news.iter().take(3)
+            recent_headlines: self
+                .news
+                .iter()
+                .take(3)
                 .map(|n| n.headline.clone())
                 .collect(),
-            rss_tone_score: self.rss_tone.as_ref()
+            rss_tone_score: self
+                .rss_tone
+                .as_ref()
                 .and_then(|r| r.tone_score.as_ref())
                 .and_then(|v| v.to_string().parse::<f64>().ok()),
-            rss_tone_label: self.rss_tone.as_ref()
-                .and_then(|r| r.tone_label.clone()),
+            rss_tone_label: self.rss_tone.as_ref().and_then(|r| r.tone_label.clone()),
         }
     }
 
     /// Build an `AgentContext` from current state and run the active persona's template analysis.
     pub(crate) fn recompute_agent_if_active(&mut self) {
-        let Some(persona) = self.active_agent else { return; };
+        let Some(persona) = self.active_agent else {
+            return;
+        };
         let ctx = self.build_agent_context();
         self.agent_analysis = Some(crate::agents::analyze(persona, &ctx));
     }
@@ -144,8 +175,13 @@ impl Dashboard {
     /// Compute DCF if we have the required data (FCF + shares + price).
     pub(crate) fn compute_dcf_if_ready(&mut self) {
         let fcf = self.fundamentals.as_ref().and_then(|f| f.fcf);
-        let shares = self.fundamentals.as_ref().and_then(|f| f.shares_outstanding);
-        let price = self.rows.first()
+        let shares = self
+            .fundamentals
+            .as_ref()
+            .and_then(|f| f.shares_outstanding);
+        let price = self
+            .rows
+            .first()
             .map(|r| r.close.to_string().parse::<f64>().unwrap_or(0.0));
 
         if let (Some(fcf), Some(shares), Some(price)) = (fcf, shares, price) {
@@ -177,7 +213,8 @@ impl Dashboard {
     pub(crate) fn compute_greeks(&mut self) {
         let spot = if self.greeks_spot.is_empty() {
             // Auto-fill from current price if available
-            self.rows.first()
+            self.rows
+                .first()
                 .map(|r| r.close.to_string().parse::<f64>().unwrap_or(0.0))
                 .unwrap_or(0.0)
         } else {
@@ -194,7 +231,8 @@ impl Dashboard {
         };
 
         let inputs = crate::greeks::BsInputs {
-            spot, strike,
+            spot,
+            strike,
             time_years: days / 365.0,
             risk_free_rate: rate,
             volatility: vol,
@@ -206,7 +244,8 @@ impl Dashboard {
     /// Solve for implied volatility given a market price.
     pub(crate) fn solve_implied_vol(&mut self) {
         let spot = if self.greeks_spot.is_empty() {
-            self.rows.first()
+            self.rows
+                .first()
                 .map(|r| r.close.to_string().parse::<f64>().unwrap_or(0.0))
                 .unwrap_or(0.0)
         } else {
@@ -223,7 +262,12 @@ impl Dashboard {
         };
 
         self.greeks_iv = crate::greeks::implied_volatility(
-            spot, strike, days / 365.0, rate, market_price, option_type,
+            spot,
+            strike,
+            days / 365.0,
+            rate,
+            market_price,
+            option_type,
         );
 
         // Also recompute Greeks with the solved IV
@@ -245,7 +289,9 @@ impl Dashboard {
         }
 
         // --- Greeks: strike near current price, vol from historical data ---
-        let current_price = self.rows.first()
+        let current_price = self
+            .rows
+            .first()
             .and_then(|r| r.close.to_string().parse::<f64>().ok());
 
         if let Some(price) = current_price {
@@ -286,10 +332,7 @@ impl Dashboard {
 
     /// v12.1 — Push a notification onto the active deque and append a
     /// copy to history. Caller responsible for variant choice + TTL.
-    pub(crate) fn push_notification(
-        &mut self,
-        notif: crate::notifications::Notification,
-    ) {
+    pub(crate) fn push_notification(&mut self, notif: crate::notifications::Notification) {
         // Same-id replace (idempotent re-push, e.g. fetch progress
         // ticking).  Otherwise append.
         if let Some(pos) = self.notifications.iter().position(|n| n.id == notif.id) {
@@ -374,36 +417,43 @@ fn estimate_growth_rate(f: &FundamentalMetric) -> f64 {
     }
     // Fallback: size-based heuristic (larger companies grow slower)
     match f.revenue {
-        Some(rev) if rev > 50_000_000_000 => 8.0,   // mega-cap: ~8%
-        Some(rev) if rev > 10_000_000_000 => 12.0,  // large-cap: ~12%
-        Some(rev) if rev > 1_000_000_000  => 15.0,  // mid-cap: ~15%
-        _ => 10.0,                                    // default
+        Some(rev) if rev > 50_000_000_000 => 8.0,  // mega-cap: ~8%
+        Some(rev) if rev > 10_000_000_000 => 12.0, // large-cap: ~12%
+        Some(rev) if rev > 1_000_000_000 => 15.0,  // mid-cap: ~15%
+        _ => 10.0,                                 // default
     }
 }
 
 /// Compute 30-day annualized historical volatility from price rows.
 /// Returns percentage (e.g., 25.0 for 25%).
 fn historical_vol_30d(rows: &[PriceRow]) -> Option<f64> {
-    if rows.len() < 31 { return None; }
+    if rows.len() < 31 {
+        return None;
+    }
     // rows are newest-first; take 31 most recent, reverse to oldest-first
-    let prices: Vec<f64> = rows.iter().take(31).rev()
+    let prices: Vec<f64> = rows
+        .iter()
+        .take(31)
+        .rev()
         .filter_map(|r| r.close.to_string().parse::<f64>().ok())
         .collect();
-    if prices.len() < 31 { return None; }
-    let returns: Vec<f64> = prices.windows(2)
-        .map(|w| (w[1] / w[0]).ln())
-        .collect();
+    if prices.len() < 31 {
+        return None;
+    }
+    let returns: Vec<f64> = prices.windows(2).map(|w| (w[1] / w[0]).ln()).collect();
     let mean = returns.iter().sum::<f64>() / returns.len() as f64;
-    let variance = returns.iter()
-        .map(|r| (r - mean).powi(2))
-        .sum::<f64>() / (returns.len() - 1) as f64;
+    let variance =
+        returns.iter().map(|r| (r - mean).powi(2)).sum::<f64>() / (returns.len() - 1) as f64;
     Some(variance.sqrt() * (252.0_f64).sqrt() * 100.0)
 }
 
 /// Convert dashboard NatalPosition (DB model) to lib PlanetSnapshot (astrology engine).
 fn natal_positions_to_chart(ticker: &str, positions: &[NatalPosition]) -> Option<NatalChart> {
-    if positions.is_empty() { return None; }
-    let snapshots: Vec<PlanetSnapshot> = positions.iter()
+    if positions.is_empty() {
+        return None;
+    }
+    let snapshots: Vec<PlanetSnapshot> = positions
+        .iter()
         .filter_map(|p| {
             let planet = Planet::from_name(&p.planet)?;
             let (sign, degree) = longitude_to_sign(p.longitude);
@@ -421,7 +471,9 @@ fn natal_positions_to_chart(ticker: &str, positions: &[NatalPosition]) -> Option
             })
         })
         .collect();
-    if snapshots.is_empty() { return None; }
+    if snapshots.is_empty() {
+        return None;
+    }
     // Use today as ipo_date placeholder (not used in transit scoring)
     Some(NatalChart {
         ticker: ticker.to_string(),
@@ -456,14 +508,19 @@ pub fn compute_forecast(
             // Pick strongest aspect as key event
             let key_aspect = ts.active_aspects.first().map(|a| {
                 let dir = if a.applying { "applying" } else { "separating" };
-                format!("{} {} {} ({dir})",
+                format!(
+                    "{} {} {} ({dir})",
                     a.transit_planet.name(),
                     a.aspect.name(),
                     a.natal_planet.name(),
                 )
             });
 
-            crate::state::ForecastDay { date, score: ts.astro_score, key_aspect }
+            crate::state::ForecastDay {
+                date,
+                score: ts.astro_score,
+                key_aspect,
+            }
         })
         .collect()
 }
@@ -471,34 +528,57 @@ pub fn compute_forecast(
 /// Sort watchlist rows by score or alphabetically.
 pub(crate) fn sort_watchlist(rows: &mut Vec<WatchlistRow>, by_score: bool) {
     if by_score {
-        rows.sort_by(|a, b| b.quick_score().partial_cmp(&a.quick_score()).unwrap_or(std::cmp::Ordering::Equal));
+        rows.sort_by(|a, b| {
+            b.quick_score()
+                .partial_cmp(&a.quick_score())
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
     } else {
         rows.sort_by(|a, b| a.ticker.cmp(&b.ticker));
     }
 }
 
 /// Export watchlist rows to a CSV file via a native save-file dialog.
-pub(crate) async fn export_watchlist_csv(rows: Vec<WatchlistRow>, _ticker: &str) -> Result<(), String> {
+pub(crate) async fn export_watchlist_csv(
+    rows: Vec<WatchlistRow>,
+    _ticker: &str,
+) -> Result<(), String> {
     let handle = rfd::AsyncFileDialog::new()
         .set_title("Export Watchlist CSV")
         .add_filter("CSV", &["csv"])
         .set_file_name("watchlist.csv")
         .save_file()
         .await;
-    let Some(handle) = handle else { return Ok(()); };
+    let Some(handle) = handle else {
+        return Ok(());
+    };
     let path = handle.path();
     let mut wtr = csv::Writer::from_path(path).map_err(|e| e.to_string())?;
-    wtr.write_record(["Ticker", "Astro Score", "Astro Label", "Sentiment", "Sentiment Label", "Short %"])
-        .map_err(|e| e.to_string())?;
+    wtr.write_record([
+        "Ticker",
+        "Astro Score",
+        "Astro Label",
+        "Sentiment",
+        "Sentiment Label",
+        "Short %",
+    ])
+    .map_err(|e| e.to_string())?;
     for r in &rows {
         wtr.write_record(&[
             &r.ticker,
             &r.astro_score.map(|v| format!("{v:.1}")).unwrap_or_default(),
             r.astro_label.as_deref().unwrap_or(""),
-            &r.sentiment_score.as_ref().map(|v| v.to_string()).unwrap_or_default(),
+            &r.sentiment_score
+                .as_ref()
+                .map(|v| v.to_string())
+                .unwrap_or_default(),
             r.sentiment_label.as_deref().unwrap_or(""),
-            &r.short_pct.as_ref().map(|v| v.to_string()).unwrap_or_default(),
-        ]).map_err(|e| e.to_string())?;
+            &r.short_pct
+                .as_ref()
+                .map(|v| v.to_string())
+                .unwrap_or_default(),
+        ])
+        .map_err(|e| e.to_string())?;
     }
     wtr.flush().map_err(|e| e.to_string())?;
     Ok(())
@@ -512,11 +592,24 @@ pub(crate) async fn export_universe_csv(rows: Vec<UniverseRow>) -> Result<(), St
         .set_file_name("universe.csv")
         .save_file()
         .await;
-    let Some(handle) = handle else { return Ok(()); };
+    let Some(handle) = handle else {
+        return Ok(());
+    };
     let path = handle.path();
     let mut wtr = csv::Writer::from_path(path).map_err(|e| e.to_string())?;
-    wtr.write_record(["Ticker", "Company", "Sector", "Score", "Zone", "Astro", "Fin", "Macro", "Short", "Concordance"])
-        .map_err(|e| e.to_string())?;
+    wtr.write_record([
+        "Ticker",
+        "Company",
+        "Sector",
+        "Score",
+        "Zone",
+        "Astro",
+        "Fin",
+        "Macro",
+        "Short",
+        "Concordance",
+    ])
+    .map_err(|e| e.to_string())?;
     for r in &rows {
         let f = |v: Option<f32>| v.map(|x| format!("{x:.1}")).unwrap_or_default();
         wtr.write_record(&[
@@ -530,7 +623,8 @@ pub(crate) async fn export_universe_csv(rows: Vec<UniverseRow>) -> Result<(), St
             &f(r.macro_score),
             &f(r.short_score),
             r.concordance.as_deref().unwrap_or(""),
-        ]).map_err(|e| e.to_string())?;
+        ])
+        .map_err(|e| e.to_string())?;
     }
     wtr.flush().map_err(|e| e.to_string())?;
     Ok(())
@@ -574,19 +668,41 @@ unsafe fn set_current_process_aumid() -> windows::core::Result<()> {
 pub(crate) fn register_app_user_model_id() {
     match unsafe { set_current_process_aumid() } {
         Ok(()) => eprintln!("[notifications] process AUMID stamped: {APP_USER_MODEL_ID}"),
-        Err(e) => eprintln!("[notifications] SetCurrentProcessExplicitAppUserModelID failed: {e:?}"),
+        Err(e) => {
+            eprintln!("[notifications] SetCurrentProcessExplicitAppUserModelID failed: {e:?}")
+        }
     }
 
     let key = format!(r"HKCU\Software\Classes\AppUserModelId\{APP_USER_MODEL_ID}");
     let icon_uri = r"%windir%\System32\imageres.dll,-5302";
     let r1 = std::process::Command::new("reg")
-        .args(["add", &key, "/v", "DisplayName", "/t", "REG_SZ", "/d", APP_DISPLAY_NAME, "/f"])
+        .args([
+            "add",
+            &key,
+            "/v",
+            "DisplayName",
+            "/t",
+            "REG_SZ",
+            "/d",
+            APP_DISPLAY_NAME,
+            "/f",
+        ])
         .output();
     let r2 = std::process::Command::new("reg")
-        .args(["add", &key, "/v", "IconUri", "/t", "REG_EXPAND_SZ", "/d", icon_uri, "/f"])
+        .args([
+            "add",
+            &key,
+            "/v",
+            "IconUri",
+            "/t",
+            "REG_EXPAND_SZ",
+            "/d",
+            icon_uri,
+            "/f",
+        ])
         .output();
-    let reg_ok = matches!(&r1, Ok(o) if o.status.success())
-        && matches!(&r2, Ok(o) if o.status.success());
+    let reg_ok =
+        matches!(&r1, Ok(o) if o.status.success()) && matches!(&r2, Ok(o) if o.status.success());
     if !reg_ok {
         eprintln!("[notifications] AUMID registry write failed");
         return;
@@ -604,22 +720,33 @@ pub(crate) fn register_app_user_model_id() {
     // Derived from APP_DISPLAY_NAME so future brand renames stay in sync.
     let appdata = match std::env::var("APPDATA") {
         Ok(p) => p,
-        Err(_) => { eprintln!("[notifications] %APPDATA% not set"); return; }
+        Err(_) => {
+            eprintln!("[notifications] %APPDATA% not set");
+            return;
+        }
     };
     let lnk_filename = format!("{APP_DISPLAY_NAME}.lnk");
     let lnk_path = std::path::PathBuf::from(appdata)
-        .join("Microsoft").join("Windows").join("Start Menu")
-        .join("Programs").join(&lnk_filename);
+        .join("Microsoft")
+        .join("Windows")
+        .join("Start Menu")
+        .join("Programs")
+        .join(&lnk_filename);
 
     match unsafe { create_aumid_shortcut(&exe_path, &lnk_path, APP_USER_MODEL_ID) } {
         Ok(()) => {
-            eprintln!("[notifications] AUMID-bound shortcut created: {}", lnk_path.display());
+            eprintln!(
+                "[notifications] AUMID-bound shortcut created: {}",
+                lnk_path.display()
+            );
 
             // v12.1.B — Force Explorer to flush its AppResolver cache so the
             // new .lnk is findable by AUMID immediately. Without this, Win11
             // 24H2 rejects toasts with HRESULT 0x80070005 until Explorer's
             // background scan picks up the shortcut (could take minutes).
-            unsafe { broadcast_shell_change(); }
+            unsafe {
+                broadcast_shell_change();
+            }
             std::thread::sleep(std::time::Duration::from_millis(300));
             eprintln!("[notifications] SHChangeNotify broadcast + 300ms settle complete");
         }
@@ -633,28 +760,23 @@ pub(crate) fn register_app_user_model_id() {
 /// and toast calls fail with E_ACCESSDENIED.
 #[cfg(windows)]
 unsafe fn broadcast_shell_change() {
-    use windows::Win32::UI::Shell::{SHChangeNotify, SHCNE_ASSOCCHANGED, SHCNF_FLUSH, SHCNF_IDLIST};
-    SHChangeNotify(
-        SHCNE_ASSOCCHANGED,
-        SHCNF_IDLIST | SHCNF_FLUSH,
-        None,
-        None,
-    );
+    use windows::Win32::UI::Shell::{
+        SHChangeNotify, SHCNE_ASSOCCHANGED, SHCNF_FLUSH, SHCNF_IDLIST,
+    };
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH, None, None);
 }
 
-/// v12.1.C — Direct WinRT toast call, bypassing notify-rust. The
-/// notify-rust 4.x Windows path (via winrt-notification crate) is
-/// broken on Win11 24H2 for unpackaged apps even with full AUMID
-/// setup. Calling ToastNotificationManager::CreateToastNotifierWithId
-/// directly via the `windows` crate succeeds where notify-rust's
-/// wrapper does not.
 #[cfg(windows)]
 fn fire_toast_winrt(summary: &str, body: &str, critical: bool) -> windows::core::Result<()> {
     use windows::core::HSTRING;
     use windows::Data::Xml::Dom::XmlDocument;
     use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
 
-    let scenario = if critical { r#" scenario="urgent""# } else { "" };
+    let scenario = if critical {
+        r#" scenario="urgent""#
+    } else {
+        ""
+    };
     let xml_str = format!(
         r#"<toast{scenario}>
             <visual>
@@ -674,8 +796,7 @@ fn fire_toast_winrt(summary: &str, body: &str, critical: bool) -> windows::core:
     let aumid = HSTRING::from(APP_USER_MODEL_ID);
     let notifier = ToastNotificationManager::CreateToastNotifierWithId(&aumid)?;
     let toast = ToastNotification::CreateToastNotification(&xml)?;
-    notifier.Show(&toast)?;
-    Ok(())
+    notifier.Show(&toast)
 }
 
 #[cfg(windows)]
@@ -699,11 +820,11 @@ unsafe fn create_aumid_shortcut(
     aumid: &str,
 ) -> windows::core::Result<()> {
     use windows::core::*;
-    use windows::Win32::System::Com::*;
-    use windows::Win32::System::Com::StructuredStorage::*;
-    use windows::Win32::UI::Shell::*;
-    use windows::Win32::UI::Shell::PropertiesSystem::*;
     use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
+    use windows::Win32::System::Com::StructuredStorage::*;
+    use windows::Win32::System::Com::*;
+    use windows::Win32::UI::Shell::PropertiesSystem::*;
+    use windows::Win32::UI::Shell::*;
 
     // Initialize COM apartment for this thread (idempotent — Iced may
     // have already done it, but second call returns S_FALSE harmlessly)
@@ -730,10 +851,7 @@ unsafe fn create_aumid_shortcut(
     // Bind AUMID property — this is what was missing in v11.8.I.
     // PKEY_AppUserModel_ID = {9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}, pid=5
     let property_store: IPropertyStore = shell_link.cast()?;
-    let aumid_wide: Vec<u16> = aumid
-        .encode_utf16()
-        .chain(std::iter::once(0))
-        .collect();
+    let aumid_wide: Vec<u16> = aumid.encode_utf16().chain(std::iter::once(0)).collect();
     let propvar = InitPropVariantFromStringAsVector(PCWSTR(aumid_wide.as_ptr()));
     if let Ok(pv) = propvar {
         property_store.SetValue(&PKEY_AppUserModel_ID, &pv)?;
@@ -771,14 +889,23 @@ pub(crate) async fn fire_toast(alerts: Vec<LagrangeAlert>) {
         eprintln!("[fire_toast] empty alerts — bailing");
         return;
     }
-    let any_optimal = alerts.iter().any(|a| a.label.eq_ignore_ascii_case("Optimal"));
+    let any_optimal = alerts
+        .iter()
+        .any(|a| a.label.eq_ignore_ascii_case("Optimal"));
     let lead = &alerts[0];
     let summary = if alerts.len() == 1 {
         format!("{} → {}", lead.ticker, lead.label)
     } else {
-        format!("{} → {} (+{} more)", lead.ticker, lead.label, alerts.len() - 1)
+        format!(
+            "{} → {} (+{} more)",
+            lead.ticker,
+            lead.label,
+            alerts.len() - 1
+        )
     };
-    let entries: Vec<String> = alerts.iter().take(4)
+    let entries: Vec<String> = alerts
+        .iter()
+        .take(4)
         .map(|a| format!("{}: {}", a.ticker, a.label))
         .collect();
     let mut body = entries.join("\n");
@@ -789,7 +916,13 @@ pub(crate) async fn fire_toast(alerts: Vec<LagrangeAlert>) {
     {
         match fire_toast_winrt(&summary, &body, any_optimal) {
             Ok(()) => eprintln!("[fire_toast] WinRT toast shown — summary: {summary}"),
-            Err(e) => eprintln!("[fire_toast] WinRT toast FAILED: {e:?}"),
+            Err(e) => {
+                if e.code().0 == 0x80070005u32 as i32 {
+                    eprintln!("[fire_toast] OS Notifications are disabled or blocked in Windows Settings.");
+                } else {
+                    eprintln!("[fire_toast] WinRT toast FAILED: {e:?}");
+                }
+            }
         }
     }
     #[cfg(not(windows))]
@@ -802,31 +935,6 @@ pub(crate) async fn fire_toast(alerts: Vec<LagrangeAlert>) {
         match n.show() {
             Ok(_) => eprintln!("[fire_toast] OS notification shown — summary: {summary}"),
             Err(e) => eprintln!("[fire_toast] OS notification FAILED: {e}"),
-        }
-    }
-}
-
-/// v11.7.C — manual test notification fired from Settings card. Lets
-/// the user verify their OS path independent of the alerts pipeline.
-pub(crate) async fn fire_test_notification() {
-    eprintln!("[fire_test_notification] invoked");
-    let summary = "Nisaba Engine — Test";
-    let body = "If you see this, OS notifications are wired correctly.\nLagrange alerts will appear here when they trigger.";
-
-    #[cfg(windows)]
-    {
-        match fire_toast_winrt(summary, body, false) {
-            Ok(()) => eprintln!("[fire_test_notification] WinRT toast shown"),
-            Err(e) => eprintln!("[fire_test_notification] WinRT toast FAILED: {e:?}"),
-        }
-    }
-    #[cfg(not(windows))]
-    {
-        let mut n = notify_rust::Notification::new();
-        n.summary(summary).body(body).appname(APP_DISPLAY_NAME);
-        match n.show() {
-            Ok(_) => eprintln!("[fire_test_notification] shown OK"),
-            Err(e) => eprintln!("[fire_test_notification] FAILED: {e}"),
         }
     }
 }

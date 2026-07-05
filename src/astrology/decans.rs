@@ -37,7 +37,9 @@ pub struct Decan {
 /// before lookup. Each decan is exactly 10° wide.
 pub fn decan_for_longitude(lon: f64) -> Decan {
     let mut l = lon % 360.0;
-    if l < 0.0 { l += 360.0; }
+    if l < 0.0 {
+        l += 360.0;
+    }
     let sign_index = (l / 30.0).floor() as usize % 12;
     let degree_in_sign = l - sign_index as f64 * 30.0;
     let decan_index = ((degree_in_sign / 10.0).floor() as u8).min(2);
@@ -49,75 +51,291 @@ pub fn decan_for_longitude(lon: f64) -> Decan {
 const DECAN_TABLE: [[Decan; 3]; 12] = [
     // Aries (Mars)
     [
-        Decan { sign: "Aries",   decan_index: 0, ruler: Planet::Mars,    sub_ruler: Planet::Mars,    theme: "raw initiating force" },
-        Decan { sign: "Aries",   decan_index: 1, ruler: Planet::Mars,    sub_ruler: Planet::Sun,     theme: "leadership shine" },
-        Decan { sign: "Aries",   decan_index: 2, ruler: Planet::Mars,    sub_ruler: Planet::Venus,   theme: "magnetic action" },
+        Decan {
+            sign: "Aries",
+            decan_index: 0,
+            ruler: Planet::Mars,
+            sub_ruler: Planet::Mars,
+            theme: "raw initiating force",
+        },
+        Decan {
+            sign: "Aries",
+            decan_index: 1,
+            ruler: Planet::Mars,
+            sub_ruler: Planet::Sun,
+            theme: "leadership shine",
+        },
+        Decan {
+            sign: "Aries",
+            decan_index: 2,
+            ruler: Planet::Mars,
+            sub_ruler: Planet::Venus,
+            theme: "magnetic action",
+        },
     ],
     // Taurus (Venus)
     [
-        Decan { sign: "Taurus",  decan_index: 0, ruler: Planet::Venus,   sub_ruler: Planet::Venus,   theme: "rooted sensual ground" },
-        Decan { sign: "Taurus",  decan_index: 1, ruler: Planet::Venus,   sub_ruler: Planet::Mercury, theme: "practical exchange" },
-        Decan { sign: "Taurus",  decan_index: 2, ruler: Planet::Venus,   sub_ruler: Planet::Saturn,  theme: "patient accumulation" },
+        Decan {
+            sign: "Taurus",
+            decan_index: 0,
+            ruler: Planet::Venus,
+            sub_ruler: Planet::Venus,
+            theme: "rooted sensual ground",
+        },
+        Decan {
+            sign: "Taurus",
+            decan_index: 1,
+            ruler: Planet::Venus,
+            sub_ruler: Planet::Mercury,
+            theme: "practical exchange",
+        },
+        Decan {
+            sign: "Taurus",
+            decan_index: 2,
+            ruler: Planet::Venus,
+            sub_ruler: Planet::Saturn,
+            theme: "patient accumulation",
+        },
     ],
     // Gemini (Mercury)
     [
-        Decan { sign: "Gemini",  decan_index: 0, ruler: Planet::Mercury, sub_ruler: Planet::Jupiter, theme: "broad curiosity" },
-        Decan { sign: "Gemini",  decan_index: 1, ruler: Planet::Mercury, sub_ruler: Planet::Mars,    theme: "sharp wit" },
-        Decan { sign: "Gemini",  decan_index: 2, ruler: Planet::Mercury, sub_ruler: Planet::Sun,     theme: "articulate confidence" },
+        Decan {
+            sign: "Gemini",
+            decan_index: 0,
+            ruler: Planet::Mercury,
+            sub_ruler: Planet::Jupiter,
+            theme: "broad curiosity",
+        },
+        Decan {
+            sign: "Gemini",
+            decan_index: 1,
+            ruler: Planet::Mercury,
+            sub_ruler: Planet::Mars,
+            theme: "sharp wit",
+        },
+        Decan {
+            sign: "Gemini",
+            decan_index: 2,
+            ruler: Planet::Mercury,
+            sub_ruler: Planet::Sun,
+            theme: "articulate confidence",
+        },
     ],
     // Cancer (Moon)
     [
-        Decan { sign: "Cancer",  decan_index: 0, ruler: Planet::Moon,    sub_ruler: Planet::Venus,   theme: "tender feeling-tone" },
-        Decan { sign: "Cancer",  decan_index: 1, ruler: Planet::Moon,    sub_ruler: Planet::Mercury, theme: "intuitive communication" },
-        Decan { sign: "Cancer",  decan_index: 2, ruler: Planet::Moon,    sub_ruler: Planet::Moon,    theme: "deep emotional core" },
+        Decan {
+            sign: "Cancer",
+            decan_index: 0,
+            ruler: Planet::Moon,
+            sub_ruler: Planet::Venus,
+            theme: "tender feeling-tone",
+        },
+        Decan {
+            sign: "Cancer",
+            decan_index: 1,
+            ruler: Planet::Moon,
+            sub_ruler: Planet::Mercury,
+            theme: "intuitive communication",
+        },
+        Decan {
+            sign: "Cancer",
+            decan_index: 2,
+            ruler: Planet::Moon,
+            sub_ruler: Planet::Moon,
+            theme: "deep emotional core",
+        },
     ],
     // Leo (Sun)
     [
-        Decan { sign: "Leo",     decan_index: 0, ruler: Planet::Sun,     sub_ruler: Planet::Saturn,  theme: "disciplined sovereignty" },
-        Decan { sign: "Leo",     decan_index: 1, ruler: Planet::Sun,     sub_ruler: Planet::Jupiter, theme: "expansive generosity" },
-        Decan { sign: "Leo",     decan_index: 2, ruler: Planet::Sun,     sub_ruler: Planet::Mars,    theme: "courageous performance" },
+        Decan {
+            sign: "Leo",
+            decan_index: 0,
+            ruler: Planet::Sun,
+            sub_ruler: Planet::Saturn,
+            theme: "disciplined sovereignty",
+        },
+        Decan {
+            sign: "Leo",
+            decan_index: 1,
+            ruler: Planet::Sun,
+            sub_ruler: Planet::Jupiter,
+            theme: "expansive generosity",
+        },
+        Decan {
+            sign: "Leo",
+            decan_index: 2,
+            ruler: Planet::Sun,
+            sub_ruler: Planet::Mars,
+            theme: "courageous performance",
+        },
     ],
     // Virgo (Mercury)
     [
-        Decan { sign: "Virgo",   decan_index: 0, ruler: Planet::Mercury, sub_ruler: Planet::Sun,     theme: "skilled craft" },
-        Decan { sign: "Virgo",   decan_index: 1, ruler: Planet::Mercury, sub_ruler: Planet::Venus,   theme: "refined service" },
-        Decan { sign: "Virgo",   decan_index: 2, ruler: Planet::Mercury, sub_ruler: Planet::Mercury, theme: "analytical precision" },
+        Decan {
+            sign: "Virgo",
+            decan_index: 0,
+            ruler: Planet::Mercury,
+            sub_ruler: Planet::Sun,
+            theme: "skilled craft",
+        },
+        Decan {
+            sign: "Virgo",
+            decan_index: 1,
+            ruler: Planet::Mercury,
+            sub_ruler: Planet::Venus,
+            theme: "refined service",
+        },
+        Decan {
+            sign: "Virgo",
+            decan_index: 2,
+            ruler: Planet::Mercury,
+            sub_ruler: Planet::Mercury,
+            theme: "analytical precision",
+        },
     ],
     // Libra (Venus)
     [
-        Decan { sign: "Libra",   decan_index: 0, ruler: Planet::Venus,   sub_ruler: Planet::Moon,    theme: "diplomatic warmth" },
-        Decan { sign: "Libra",   decan_index: 1, ruler: Planet::Venus,   sub_ruler: Planet::Saturn,  theme: "structured fairness" },
-        Decan { sign: "Libra",   decan_index: 2, ruler: Planet::Venus,   sub_ruler: Planet::Jupiter, theme: "expansive grace" },
+        Decan {
+            sign: "Libra",
+            decan_index: 0,
+            ruler: Planet::Venus,
+            sub_ruler: Planet::Moon,
+            theme: "diplomatic warmth",
+        },
+        Decan {
+            sign: "Libra",
+            decan_index: 1,
+            ruler: Planet::Venus,
+            sub_ruler: Planet::Saturn,
+            theme: "structured fairness",
+        },
+        Decan {
+            sign: "Libra",
+            decan_index: 2,
+            ruler: Planet::Venus,
+            sub_ruler: Planet::Jupiter,
+            theme: "expansive grace",
+        },
     ],
     // Scorpio (Mars / Pluto)
     [
-        Decan { sign: "Scorpio", decan_index: 0, ruler: Planet::Mars,    sub_ruler: Planet::Mars,    theme: "intense focus" },
-        Decan { sign: "Scorpio", decan_index: 1, ruler: Planet::Mars,    sub_ruler: Planet::Sun,     theme: "regenerative power" },
-        Decan { sign: "Scorpio", decan_index: 2, ruler: Planet::Mars,    sub_ruler: Planet::Venus,   theme: "magnetic depth" },
+        Decan {
+            sign: "Scorpio",
+            decan_index: 0,
+            ruler: Planet::Mars,
+            sub_ruler: Planet::Mars,
+            theme: "intense focus",
+        },
+        Decan {
+            sign: "Scorpio",
+            decan_index: 1,
+            ruler: Planet::Mars,
+            sub_ruler: Planet::Sun,
+            theme: "regenerative power",
+        },
+        Decan {
+            sign: "Scorpio",
+            decan_index: 2,
+            ruler: Planet::Mars,
+            sub_ruler: Planet::Venus,
+            theme: "magnetic depth",
+        },
     ],
     // Sagittarius (Jupiter)
     [
-        Decan { sign: "Sagittarius", decan_index: 0, ruler: Planet::Jupiter, sub_ruler: Planet::Mercury, theme: "philosophical curiosity" },
-        Decan { sign: "Sagittarius", decan_index: 1, ruler: Planet::Jupiter, sub_ruler: Planet::Moon,    theme: "intuitive vision" },
-        Decan { sign: "Sagittarius", decan_index: 2, ruler: Planet::Jupiter, sub_ruler: Planet::Saturn,  theme: "principled wisdom" },
+        Decan {
+            sign: "Sagittarius",
+            decan_index: 0,
+            ruler: Planet::Jupiter,
+            sub_ruler: Planet::Mercury,
+            theme: "philosophical curiosity",
+        },
+        Decan {
+            sign: "Sagittarius",
+            decan_index: 1,
+            ruler: Planet::Jupiter,
+            sub_ruler: Planet::Moon,
+            theme: "intuitive vision",
+        },
+        Decan {
+            sign: "Sagittarius",
+            decan_index: 2,
+            ruler: Planet::Jupiter,
+            sub_ruler: Planet::Saturn,
+            theme: "principled wisdom",
+        },
     ],
     // Capricorn (Saturn)
     [
-        Decan { sign: "Capricorn", decan_index: 0, ruler: Planet::Saturn, sub_ruler: Planet::Jupiter, theme: "ambitious build" },
-        Decan { sign: "Capricorn", decan_index: 1, ruler: Planet::Saturn, sub_ruler: Planet::Mars,    theme: "executive drive" },
-        Decan { sign: "Capricorn", decan_index: 2, ruler: Planet::Saturn, sub_ruler: Planet::Sun,     theme: "mature authority" },
+        Decan {
+            sign: "Capricorn",
+            decan_index: 0,
+            ruler: Planet::Saturn,
+            sub_ruler: Planet::Jupiter,
+            theme: "ambitious build",
+        },
+        Decan {
+            sign: "Capricorn",
+            decan_index: 1,
+            ruler: Planet::Saturn,
+            sub_ruler: Planet::Mars,
+            theme: "executive drive",
+        },
+        Decan {
+            sign: "Capricorn",
+            decan_index: 2,
+            ruler: Planet::Saturn,
+            sub_ruler: Planet::Sun,
+            theme: "mature authority",
+        },
     ],
     // Aquarius (Saturn / Uranus)
     [
-        Decan { sign: "Aquarius", decan_index: 0, ruler: Planet::Saturn, sub_ruler: Planet::Venus,   theme: "innovative collective" },
-        Decan { sign: "Aquarius", decan_index: 1, ruler: Planet::Saturn, sub_ruler: Planet::Mercury, theme: "intellectual reform" },
-        Decan { sign: "Aquarius", decan_index: 2, ruler: Planet::Saturn, sub_ruler: Planet::Moon,    theme: "humanitarian feeling" },
+        Decan {
+            sign: "Aquarius",
+            decan_index: 0,
+            ruler: Planet::Saturn,
+            sub_ruler: Planet::Venus,
+            theme: "innovative collective",
+        },
+        Decan {
+            sign: "Aquarius",
+            decan_index: 1,
+            ruler: Planet::Saturn,
+            sub_ruler: Planet::Mercury,
+            theme: "intellectual reform",
+        },
+        Decan {
+            sign: "Aquarius",
+            decan_index: 2,
+            ruler: Planet::Saturn,
+            sub_ruler: Planet::Moon,
+            theme: "humanitarian feeling",
+        },
     ],
     // Pisces (Jupiter / Neptune)
     [
-        Decan { sign: "Pisces",  decan_index: 0, ruler: Planet::Jupiter, sub_ruler: Planet::Saturn,  theme: "structured imagination" },
-        Decan { sign: "Pisces",  decan_index: 1, ruler: Planet::Jupiter, sub_ruler: Planet::Jupiter, theme: "expansive empathy" },
-        Decan { sign: "Pisces",  decan_index: 2, ruler: Planet::Jupiter, sub_ruler: Planet::Mars,    theme: "passionate compassion" },
+        Decan {
+            sign: "Pisces",
+            decan_index: 0,
+            ruler: Planet::Jupiter,
+            sub_ruler: Planet::Saturn,
+            theme: "structured imagination",
+        },
+        Decan {
+            sign: "Pisces",
+            decan_index: 1,
+            ruler: Planet::Jupiter,
+            sub_ruler: Planet::Jupiter,
+            theme: "expansive empathy",
+        },
+        Decan {
+            sign: "Pisces",
+            decan_index: 2,
+            ruler: Planet::Jupiter,
+            sub_ruler: Planet::Mars,
+            theme: "passionate compassion",
+        },
     ],
 ];
 

@@ -5,9 +5,9 @@
 //! the astro score for that date. Green = favorable, red = unfavorable.
 
 use chrono::{Datelike, NaiveDate, Weekday};
+use iced::mouse;
 use iced::widget::canvas::{self};
 use iced::{Color, Point, Rectangle, Size};
-use iced::mouse;
 
 use crate::state::Message;
 use crate::theme;
@@ -98,7 +98,9 @@ impl canvas::Program<Message> for AstroCalendar {
 
         // Find the first day of the month and its weekday offset
         let first = NaiveDate::from_ymd_opt(self.year, self.month, 1);
-        let Some(first_date) = first else { return vec![frame.into_geometry()]; };
+        let Some(first_date) = first else {
+            return vec![frame.into_geometry()];
+        };
         let weekday_offset = match first_date.weekday() {
             Weekday::Mon => 0,
             Weekday::Tue => 1,
@@ -110,7 +112,9 @@ impl canvas::Program<Message> for AstroCalendar {
         };
 
         // Build a lookup from date -> score
-        let score_map: std::collections::HashMap<NaiveDate, f64> = self.days.iter()
+        let score_map: std::collections::HashMap<NaiveDate, f64> = self
+            .days
+            .iter()
             .filter_map(|d| d.astro_score.map(|s| (d.date, s)))
             .collect();
 
@@ -119,7 +123,9 @@ impl canvas::Program<Message> for AstroCalendar {
             NaiveDate::from_ymd_opt(self.year + 1, 1, 1)
         } else {
             NaiveDate::from_ymd_opt(self.year, self.month + 1, 1)
-        }.map(|d| d.pred_opt().map(|p| p.day()).unwrap_or(28)).unwrap_or(28);
+        }
+        .map(|d| d.pred_opt().map(|p| p.day()).unwrap_or(28))
+        .unwrap_or(28);
 
         for day_num in 1..=days_in_month {
             let cell_index = weekday_offset + (day_num - 1) as usize;
@@ -128,7 +134,9 @@ impl canvas::Program<Message> for AstroCalendar {
             let x = col as f32 * cell_w;
             let y = header_h + row_idx as f32 * cell_h;
 
-            let Some(date) = NaiveDate::from_ymd_opt(self.year, self.month, day_num) else { continue };
+            let Some(date) = NaiveDate::from_ymd_opt(self.year, self.month, day_num) else {
+                continue;
+            };
 
             // Color cell by astro score
             if let Some(&score) = score_map.get(&date) {
@@ -162,9 +170,18 @@ impl canvas::Program<Message> for AstroCalendar {
 
         // Month/year title
         let month_name = match self.month {
-            1 => "January", 2 => "February", 3 => "March", 4 => "April",
-            5 => "May", 6 => "June", 7 => "July", 8 => "August",
-            9 => "September", 10 => "October", 11 => "November", 12 => "December",
+            1 => "January",
+            2 => "February",
+            3 => "March",
+            4 => "April",
+            5 => "May",
+            6 => "June",
+            7 => "July",
+            8 => "August",
+            9 => "September",
+            10 => "October",
+            11 => "November",
+            12 => "December",
             _ => "?",
         };
         frame.fill_text(canvas::Text {

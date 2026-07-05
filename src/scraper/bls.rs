@@ -17,12 +17,12 @@ use std::sync::Arc;
 const API_BASE: &str = "https://api.bls.gov/publicAPI/v2/timeseries/data/";
 
 const SERIES: &[(&str, &str, &str)] = &[
-    ("LNS14000000",        "Unemployment rate, SA",          "%"),
-    ("CES0000000001",      "Total nonfarm employment",       "thousands"),
-    ("CUUR0000SA0",        "CPI All Urban Consumers",        "index"),
-    ("CUUR0000SAF1",       "CPI Food",                       "index"),
-    ("CUUR0000SAH",        "CPI Housing",                    "index"),
-    ("CUUR0000SETB01",     "CPI Gasoline (motor fuel)",      "index"),
+    ("LNS14000000", "Unemployment rate, SA", "%"),
+    ("CES0000000001", "Total nonfarm employment", "thousands"),
+    ("CUUR0000SA0", "CPI All Urban Consumers", "index"),
+    ("CUUR0000SAF1", "CPI Food", "index"),
+    ("CUUR0000SAH", "CPI Housing", "index"),
+    ("CUUR0000SETB01", "CPI Gasoline (motor fuel)", "index"),
 ];
 
 #[derive(Serialize)]
@@ -73,7 +73,8 @@ pub async fn fetch_all(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) ->
     let resp = client
         .post(API_BASE)
         .json(&body)
-        .send().await
+        .send()
+        .await
         .context("BLS request")?;
     if !resp.status().is_success() {
         anyhow::bail!("BLS HTTP {}", resp.status());
@@ -87,10 +88,15 @@ pub async fn fetch_all(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) ->
             None => (series.series_id.as_str(), "value"),
         };
         for datum in series.data {
-            let Ok(year) = datum.year.parse::<i32>() else { continue };
+            let Ok(year) = datum.year.parse::<i32>() else {
+                continue;
+            };
             let month = match datum.period.as_str() {
                 p if p.starts_with('M') => p.trim_start_matches('M').parse::<u32>().ok(),
-                "Q01" => Some(3), "Q02" => Some(6), "Q03" => Some(9), "Q04" => Some(12),
+                "Q01" => Some(3),
+                "Q02" => Some(6),
+                "Q03" => Some(9),
+                "Q04" => Some(12),
                 "A01" => Some(12),
                 _ => None,
             };
@@ -99,7 +105,9 @@ pub async fn fetch_all(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) ->
                 Some(d) => d,
                 None => continue,
             };
-            let Ok(value) = datum.value.parse::<f64>() else { continue };
+            let Ok(value) = datum.value.parse::<f64>() else {
+                continue;
+            };
             let r = sqlx::query(
                 "INSERT INTO provider_observations
                     (provider, series_id, observation_date, value, label, region, unit, fetched_at)
@@ -114,11 +122,20 @@ pub async fn fetch_all(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) ->
             .bind(unit)
             .execute(pool.as_ref())
             .await;
-            if r.is_ok() { total += 1; }
+            if r.is_ok() {
+                total += 1;
+            }
         }
     }
-    println!("[bls] done — {} observations stored ({} series, {})",
-        total, SERIES.len(),
-        if key.is_some() { "with key" } else { "no key (25 req/day limit)" });
+    println!(
+        "[bls] done — {} observations stored ({} series, {})",
+        total,
+        SERIES.len(),
+        if key.is_some() {
+            "with key"
+        } else {
+            "no key (25 req/day limit)"
+        }
+    );
     Ok(())
 }

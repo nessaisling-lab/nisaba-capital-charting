@@ -13,15 +13,23 @@ use rust_decimal::Decimal;
 use super::SourcedPriceRow;
 
 pub async fn fetch_prices(ticker: &str, client: &reqwest::Client) -> Result<Vec<SourcedPriceRow>> {
-    let url = format!("https://stooq.com/q/d/l/?s={}.us&i=d", ticker.to_lowercase());
-    let resp = client.get(&url).send().await
+    let url = format!(
+        "https://stooq.com/q/d/l/?s={}.us&i=d",
+        ticker.to_lowercase()
+    );
+    let resp = client
+        .get(&url)
+        .send()
+        .await
         .context("Stooq HTTP request failed")?;
 
     if !resp.status().is_success() {
         anyhow::bail!("Stooq HTTP {}", resp.status());
     }
 
-    let csv = resp.text().await
+    let csv = resp
+        .text()
+        .await
         .context("Stooq response body read failed")?;
 
     // Stooq returns "No data" or empty body when ticker not found
@@ -38,19 +46,28 @@ pub async fn fetch_prices(ticker: &str, client: &reqwest::Client) -> Result<Vec<
     let mut rows = Vec::new();
     for line in lines {
         let parts: Vec<&str> = line.split(',').collect();
-        if parts.len() < 5 { continue; }
+        if parts.len() < 5 {
+            continue;
+        }
 
         let date: NaiveDate = match NaiveDate::parse_from_str(parts[0], "%Y-%m-%d") {
             Ok(d) => d,
             Err(_) => continue,
         };
-        let open:  Decimal = parts[1].parse().unwrap_or_default();
-        let high:  Decimal = parts[2].parse().unwrap_or_default();
-        let low:   Decimal = parts[3].parse().unwrap_or_default();
+        let open: Decimal = parts[1].parse().unwrap_or_default();
+        let high: Decimal = parts[2].parse().unwrap_or_default();
+        let low: Decimal = parts[3].parse().unwrap_or_default();
         let close: Decimal = parts[4].parse().unwrap_or_default();
         let volume: Option<i64> = parts.get(5).and_then(|v| v.parse().ok());
 
-        rows.push(SourcedPriceRow { date, open, high, low, close, volume });
+        rows.push(SourcedPriceRow {
+            date,
+            open,
+            high,
+            low,
+            close,
+            volume,
+        });
     }
 
     Ok(rows)

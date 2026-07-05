@@ -18,9 +18,7 @@ use anyhow::{anyhow, Result};
 use chrono::{Datelike, NaiveDate};
 
 use super::aspects::{find_aspect, AspectType};
-use super::ephemeris::{
-    date_to_jdn, longitude_to_sign, Planet, PlanetSnapshot,
-};
+use super::ephemeris::{date_to_jdn, longitude_to_sign, Planet, PlanetSnapshot};
 use super::natal::NatalChart;
 use super::swisseph_bridge::{
     calc_sun_longitude_for_search, compute_houses_nyse, snapshot_all_precise,
@@ -53,10 +51,10 @@ pub struct SolarReturnChart {
 /// One aspect between a Solar Return planet and a natal planet.
 #[derive(Debug, Clone)]
 pub struct SrAspect {
-    pub sr_planet:    Planet,
+    pub sr_planet: Planet,
     pub natal_planet: Planet,
-    pub aspect:       AspectType,
-    pub orb:          f64,
+    pub aspect: AspectType,
+    pub orb: f64,
 }
 
 // ---------------------------------------------------------------------------
@@ -71,7 +69,9 @@ pub struct SrAspect {
 /// longitude (exact orb < 0.001°).
 pub fn compute_solar_return(natal: &NatalChart, target_year: i32) -> Result<SolarReturnChart> {
     // ── Find natal Sun longitude ────────────────────────────────────
-    let natal_sun = natal.positions.iter()
+    let natal_sun = natal
+        .positions
+        .iter()
         .find(|p| p.planet == Planet::Sun)
         .ok_or_else(|| anyhow!("Natal chart missing Sun position"))?;
     let target_lon = natal_sun.longitude;
@@ -97,16 +97,22 @@ pub fn compute_solar_return(natal: &NatalChart, target_year: i32) -> Result<Sola
         let current_lon = calc_sun_longitude_for_search(jd)
             .ok_or_else(|| anyhow!("Swiss Eph failed during SR search"))?;
         let mut diff = target_lon - current_lon;
-        while diff > 180.0 { diff -= 360.0; }
-        while diff < -180.0 { diff += 360.0; }
-        if diff.abs() < TOLERANCE_DEG { break; }
+        while diff > 180.0 {
+            diff -= 360.0;
+        }
+        while diff < -180.0 {
+            diff += 360.0;
+        }
+        if diff.abs() < TOLERANCE_DEG {
+            break;
+        }
         jd += diff / SOLAR_MEAN_MOTION_DEG_PER_DAY;
     }
 
     // ── Cast full chart at refined JD ──────────────────────────────
     let planets = snapshot_all_precise(jd);
-    let houses = compute_houses_nyse(jd)
-        .map_err(|e| anyhow!("SR house calculation failed: {e}"))?;
+    let houses =
+        compute_houses_nyse(jd).map_err(|e| anyhow!("SR house calculation failed: {e}"))?;
 
     // ── Decode JD back to calendar date + UT hour ──────────────────
     let (year, month, day, hour_ut) = jd_to_calendar(jd);
@@ -124,7 +130,7 @@ pub fn compute_solar_return(natal: &NatalChart, target_year: i32) -> Result<Sola
             }
             if let Some((aspect, orb)) = find_aspect(sr_p.longitude, natal_p.longitude) {
                 aspects.push(SrAspect {
-                    sr_planet:    sr_p.planet,
+                    sr_planet: sr_p.planet,
                     natal_planet: natal_p.planet,
                     aspect,
                     orb,
@@ -133,7 +139,11 @@ pub fn compute_solar_return(natal: &NatalChart, target_year: i32) -> Result<Sola
         }
     }
     // Tightest aspects first
-    aspects.sort_by(|a, b| a.orb.partial_cmp(&b.orb).unwrap_or(std::cmp::Ordering::Equal));
+    aspects.sort_by(|a, b| {
+        a.orb
+            .partial_cmp(&b.orb)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
 
     Ok(SolarReturnChart {
         return_year: target_year,
@@ -162,9 +172,9 @@ fn jd_to_calendar(jd: f64) -> (i32, u32, u32, f64) {
     let e = c - (1461 * d) / 4;
     let m = (5 * e + 2) / 153;
 
-    let day   = (e - (153 * m + 2) / 5 + 1) as u32;
+    let day = (e - (153 * m + 2) / 5 + 1) as u32;
     let month = (m + 3 - 12 * (m / 10)) as u32;
-    let year  = (100 * b + d - 4800 + (m / 10)) as i32;
+    let year = (100 * b + d - 4800 + (m / 10)) as i32;
 
     (year, month, day, hour_ut)
 }
@@ -210,7 +220,12 @@ mod tests {
         // straddle the date boundary in UT.
         let birthday = NaiveDate::from_ymd_opt(2026, 12, 12).unwrap();
         let delta = (sr.return_date - birthday).num_days().abs();
-        assert!(delta <= 1, "SR date {} not within 1 day of {}", sr.return_date, birthday);
+        assert!(
+            delta <= 1,
+            "SR date {} not within 1 day of {}",
+            sr.return_date,
+            birthday
+        );
     }
 
     /// At the SR moment, the SR Sun longitude must equal the natal Sun
@@ -220,12 +235,23 @@ mod tests {
         let _g = _swe_lock();
         let natal = aapl_natal();
         let sr = compute_solar_return(&natal, 2026).unwrap();
-        let natal_sun = natal.positions.iter().find(|p| p.planet == Planet::Sun).unwrap();
+        let natal_sun = natal
+            .positions
+            .iter()
+            .find(|p| p.planet == Planet::Sun)
+            .unwrap();
         let sr_sun = sr.planets.iter().find(|p| p.planet == Planet::Sun).unwrap();
         let mut diff = (natal_sun.longitude - sr_sun.longitude).abs();
-        if diff > 180.0 { diff = 360.0 - diff; }
-        assert!(diff < 0.01, "SR Sun should match natal Sun: natal={:.4}° SR={:.4}° diff={:.4}°",
-            natal_sun.longitude, sr_sun.longitude, diff);
+        if diff > 180.0 {
+            diff = 360.0 - diff;
+        }
+        assert!(
+            diff < 0.01,
+            "SR Sun should match natal Sun: natal={:.4}° SR={:.4}° diff={:.4}°",
+            natal_sun.longitude,
+            sr_sun.longitude,
+            diff
+        );
     }
 
     /// Multiple consecutive SRs should be ~365.25 days apart.

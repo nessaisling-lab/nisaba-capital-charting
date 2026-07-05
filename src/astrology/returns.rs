@@ -38,16 +38,16 @@ use super::swisseph_bridge::calc_planet_longitude_for_search;
 /// re-occupies its natal longitude.
 #[derive(Debug, Clone)]
 pub struct ReturnEvent {
-    pub planet:        Planet,
-    pub return_date:   NaiveDate,
-    pub return_jdn:    f64,
+    pub planet: Planet,
+    pub return_date: NaiveDate,
+    pub return_jdn: f64,
     /// Sequential index — return #1 is the first return after the natal
     /// epoch, #2 is the second, etc. For retrograde-induced triple passes,
     /// each pass gets its own number.
     pub return_number: u32,
     /// Final orb to the natal longitude after refinement (degrees).
     /// Should always be < 0.001° if the bisection converged.
-    pub orb:           f64,
+    pub orb: f64,
 }
 
 // ---------------------------------------------------------------------------
@@ -63,7 +63,9 @@ pub fn find_returns(
     planet: Planet,
     window_years: i32,
 ) -> Result<Vec<ReturnEvent>> {
-    let natal_pos = natal.positions.iter()
+    let natal_pos = natal
+        .positions
+        .iter()
         .find(|p| p.planet == planet)
         .ok_or_else(|| anyhow!("Natal chart missing {:?} position", planet))?;
     let target_lon = natal_pos.longitude;
@@ -74,8 +76,7 @@ pub fn find_returns(
         Planet::Sun => 1.0,
         Planet::Moon => 0.25, // Moon returns every ~27 days
         Planet::Mercury | Planet::Venus | Planet::Mars => 5.0,
-        Planet::Jupiter | Planet::Saturn | Planet::Uranus
-            | Planet::Neptune | Planet::Pluto => 15.0,
+        Planet::Jupiter | Planet::Saturn | Planet::Uranus | Planet::Neptune | Planet::Pluto => 15.0,
         Planet::NorthNode | Planet::SouthNode | Planet::Chiron => 30.0,
     };
 
@@ -115,8 +116,12 @@ pub fn find_returns(
     while jd < end_jd {
         if let Some(lon) = calc_planet_longitude_for_search(planet, jd) {
             let mut diff = lon - target_lon;
-            while diff > 180.0 { diff -= 360.0; }
-            while diff < -180.0 { diff += 360.0; }
+            while diff > 180.0 {
+                diff -= 360.0;
+            }
+            while diff < -180.0 {
+                diff += 360.0;
+            }
             samples.push((jd, diff));
         }
         jd += step_days;
@@ -135,8 +140,12 @@ pub fn find_returns(
 
         // Sign change = zero crossing in [jd_a, jd_b]. Skip wraparound
         // jumps (diff shifts by > 90° in one step).
-        if diff_a * diff_b >= 0.0 { continue; }
-        if (diff_a - diff_b).abs() > 90.0 { continue; }
+        if diff_a * diff_b >= 0.0 {
+            continue;
+        }
+        if (diff_a - diff_b).abs() > 90.0 {
+            continue;
+        }
 
         let exact_jd = match bisect(planet, target_lon, jd_a, jd_b) {
             Some(jd) => jd,
@@ -147,7 +156,9 @@ pub fn find_returns(
         // Cluster-merge: if the previous detected return is within
         // cluster_threshold, skip — this is the same retrograde cluster.
         if let Some(last) = events.last() {
-            if exact_jd - last.return_jdn < cluster_threshold_jd { continue; }
+            if exact_jd - last.return_jdn < cluster_threshold_jd {
+                continue;
+            }
         }
 
         let return_date = jd_to_naive_date(exact_jd);
@@ -170,12 +181,16 @@ fn bisect(planet: Planet, target_lon: f64, mut jd_a: f64, mut jd_b: f64) -> Opti
 
     let mut diff_a = signed_diff(planet, target_lon, jd_a)?;
     let diff_b = signed_diff(planet, target_lon, jd_b)?;
-    if diff_a * diff_b > 0.0 { return None; } // No bracket
+    if diff_a * diff_b > 0.0 {
+        return None;
+    } // No bracket
 
     for _ in 0..MAX_ITER {
         let mid = 0.5 * (jd_a + jd_b);
         let diff_mid = signed_diff(planet, target_lon, mid)?;
-        if diff_mid.abs() < TOL { return Some(mid); }
+        if diff_mid.abs() < TOL {
+            return Some(mid);
+        }
         if diff_a * diff_mid < 0.0 {
             jd_b = mid;
         } else {
@@ -189,8 +204,12 @@ fn bisect(planet: Planet, target_lon: f64, mut jd_a: f64, mut jd_b: f64) -> Opti
 fn signed_diff(planet: Planet, target_lon: f64, jd: f64) -> Option<f64> {
     let lon = calc_planet_longitude_for_search(planet, jd)?;
     let mut diff = lon - target_lon;
-    while diff > 180.0 { diff -= 360.0; }
-    while diff < -180.0 { diff += 360.0; }
+    while diff > 180.0 {
+        diff -= 360.0;
+    }
+    while diff < -180.0 {
+        diff += 360.0;
+    }
     Some(diff)
 }
 
@@ -202,9 +221,9 @@ fn jd_to_naive_date(jd: f64) -> NaiveDate {
     let d = (4 * c + 3) / 1461;
     let e = c - (1461 * d) / 4;
     let m = (5 * e + 2) / 153;
-    let day   = (e - (153 * m + 2) / 5 + 1) as u32;
+    let day = (e - (153 * m + 2) / 5 + 1) as u32;
     let month = (m + 3 - 12 * (m / 10)) as u32;
-    let year  = (100 * b + d - 4800 + (m / 10)) as i32;
+    let year = (100 * b + d - 4800 + (m / 10)) as i32;
     NaiveDate::from_ymd_opt(year, month, day).unwrap_or_else(|| {
         // Fallback to an obviously-wrong date so tests catch the bug
         NaiveDate::from_ymd_opt(1970, 1, 1).unwrap()
@@ -264,11 +283,19 @@ mod tests {
         let _g = _swe_lock();
         let natal = aapl_natal();
         let events = saturn_returns(&natal, 50).unwrap();
-        assert!(!events.is_empty(), "Should have at least 1 Saturn return in 50y");
+        assert!(
+            !events.is_empty(),
+            "Should have at least 1 Saturn return in 50y"
+        );
         let first = &events[0];
         assert_eq!(first.planet, Planet::Saturn);
         assert_eq!(first.return_number, 1);
-        let year = first.return_date.format("%Y").to_string().parse::<i32>().unwrap();
+        let year = first
+            .return_date
+            .format("%Y")
+            .to_string()
+            .parse::<i32>()
+            .unwrap();
         assert!(
             (2009..=2011).contains(&year),
             "First Saturn return should be ~2010, got {year}",
@@ -282,7 +309,11 @@ mod tests {
         let _g = _swe_lock();
         let natal = aapl_natal();
         let events = jupiter_returns(&natal, 50).unwrap();
-        assert!(events.len() >= 3, "Should have at least 3 Jupiter returns in 50y, got {}", events.len());
+        assert!(
+            events.len() >= 3,
+            "Should have at least 3 Jupiter returns in 50y, got {}",
+            events.len()
+        );
         for window in events.windows(2) {
             let delta_jd = window[1].return_jdn - window[0].return_jdn;
             let delta_years = delta_jd / 365.25;
@@ -304,7 +335,8 @@ mod tests {
             assert!(
                 ev.orb < 0.01,
                 "Jupiter return #{} orb should be < 0.01°, got {}",
-                ev.return_number, ev.orb,
+                ev.return_number,
+                ev.orb,
             );
         }
     }

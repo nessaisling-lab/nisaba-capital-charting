@@ -13,15 +13,13 @@ use nisaba_engine::models::PaperTrade;
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct PaperAccountSummary {
     pub initial_capital: rust_decimal::Decimal,
-    pub cash_balance:    rust_decimal::Decimal,
-    pub last_sim_date:   Option<chrono::NaiveDate>,
-    pub total_trades:    Option<i64>,
+    pub cash_balance: rust_decimal::Decimal,
+    pub last_sim_date: Option<chrono::NaiveDate>,
+    pub total_trades: Option<i64>,
     pub portfolio_value: Option<rust_decimal::Decimal>,
 }
 
-pub async fn fetch_paper_account(
-    pool: Arc<PgPool>,
-) -> Result<Option<PaperAccountSummary>, String> {
+pub async fn fetch_paper_account(pool: Arc<PgPool>) -> Result<Option<PaperAccountSummary>, String> {
     sqlx::query_as::<_, PaperAccountSummary>(
         "SELECT pa.initial_capital,
                 pa.cash_balance,
@@ -48,18 +46,16 @@ pub async fn fetch_paper_account(
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct PaperPositionRow {
-    pub ticker:      String,
-    pub shares:      rust_decimal::Decimal,
+    pub ticker: String,
+    pub shares: rust_decimal::Decimal,
     pub entry_price: rust_decimal::Decimal,
-    pub entry_date:  chrono::NaiveDate,
+    pub entry_date: chrono::NaiveDate,
     pub entry_score: Option<f32>,
-    pub last_close:  Option<rust_decimal::Decimal>,
-    pub last_score:  Option<f32>,
+    pub last_close: Option<rust_decimal::Decimal>,
+    pub last_score: Option<f32>,
 }
 
-pub async fn fetch_paper_positions(
-    pool: Arc<PgPool>,
-) -> Result<Vec<PaperPositionRow>, String> {
+pub async fn fetch_paper_positions(pool: Arc<PgPool>) -> Result<Vec<PaperPositionRow>, String> {
     sqlx::query_as::<_, PaperPositionRow>(
         "SELECT pp.ticker, pp.shares, pp.entry_price, pp.entry_date, pp.entry_score,
                 pd.close AS last_close,
@@ -84,9 +80,7 @@ pub async fn fetch_paper_positions(
 // Paper Trades (full log, most recent first)
 // ---------------------------------------------------------------------------
 
-pub async fn fetch_paper_trades(
-    pool: Arc<PgPool>,
-) -> Result<Vec<PaperTrade>, String> {
+pub async fn fetch_paper_trades(pool: Arc<PgPool>) -> Result<Vec<PaperTrade>, String> {
     sqlx::query_as::<_, PaperTrade>(
         "SELECT id, ticker, action, shares, price, score, trade_date, created_at
          FROM paper_trades
@@ -104,9 +98,7 @@ pub async fn fetch_paper_trades(
 
 /// Returns (paper_values, spy_values) as parallel f64 vectors.
 /// Each entry is the total portfolio value (cash + positions) for one sim day.
-pub async fn fetch_paper_daily_values(
-    pool: Arc<PgPool>,
-) -> Result<(Vec<f64>, Vec<f64>), String> {
+pub async fn fetch_paper_daily_values(pool: Arc<PgPool>) -> Result<(Vec<f64>, Vec<f64>), String> {
     // Reconstruct daily values from trade log + account snapshots.
     // For now, use a simplified approach: compute current-day value only
     // and accumulate as paper_trades grow over time.

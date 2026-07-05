@@ -33,8 +33,18 @@ use super::ephemeris::Planet;
 // ---------------------------------------------------------------------------
 
 const SIGN_NAMES: [&str; 12] = [
-    "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
-    "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces",
+    "Aries",
+    "Taurus",
+    "Gemini",
+    "Cancer",
+    "Leo",
+    "Virgo",
+    "Libra",
+    "Scorpio",
+    "Sagittarius",
+    "Capricorn",
+    "Aquarius",
+    "Pisces",
 ];
 
 /// Wave 9.A3 — Traditional Hellenistic sign rulers (no modern outers).
@@ -42,18 +52,18 @@ const SIGN_NAMES: [&str; 12] = [
 /// Scorpio → Mars (not Pluto). Hellenistic profection convention.
 pub fn traditional_ruler(sign_index: usize) -> Planet {
     match sign_index % 12 {
-        0  => Planet::Mars,    // Aries
-        1  => Planet::Venus,   // Taurus
-        2  => Planet::Mercury, // Gemini
-        3  => Planet::Moon,    // Cancer
-        4  => Planet::Sun,     // Leo
-        5  => Planet::Mercury, // Virgo
-        6  => Planet::Venus,   // Libra
-        7  => Planet::Mars,    // Scorpio (traditional, not Pluto)
-        8  => Planet::Jupiter, // Sagittarius
-        9  => Planet::Saturn,  // Capricorn
-        10 => Planet::Saturn,  // Aquarius (traditional, not Uranus)
-        _  => Planet::Jupiter, // Pisces (traditional, not Neptune)
+        0 => Planet::Mars,    // Aries
+        1 => Planet::Venus,   // Taurus
+        2 => Planet::Mercury, // Gemini
+        3 => Planet::Moon,    // Cancer
+        4 => Planet::Sun,     // Leo
+        5 => Planet::Mercury, // Virgo
+        6 => Planet::Venus,   // Libra
+        7 => Planet::Mars,    // Scorpio (traditional, not Pluto)
+        8 => Planet::Jupiter, // Sagittarius
+        9 => Planet::Saturn,  // Capricorn
+        10 => Planet::Saturn, // Aquarius (traditional, not Uranus)
+        _ => Planet::Jupiter, // Pisces (traditional, not Neptune)
     }
 }
 
@@ -96,7 +106,9 @@ pub fn compute_profection(
     // Subtract a year if we haven't passed the anniversary in target_date's year
     let anniv = NaiveDate::from_ymd_opt(target_date.year(), natal_date.month(), natal_date.day())
         .unwrap_or(natal_date);
-    if target_date < anniv { age -= 1; }
+    if target_date < anniv {
+        age -= 1;
+    }
     let age = age.max(0) as u32;
 
     // Last anniversary = anniv if past, otherwise previous year's
@@ -249,7 +261,7 @@ mod tests {
     fn monthly_sub_lord_advances() {
         let natal = NaiveDate::from_ymd_opt(2000, 1, 1).unwrap();
         let asc = 280.0; // Capricorn
-        // Month 0 = same as yearly lord
+                         // Month 0 = same as yearly lord
         let p0 = compute_profection(natal, asc, NaiveDate::from_ymd_opt(2000, 1, 1).unwrap());
         assert_eq!(p0.months_into_year, 0);
         assert_eq!(p0.monthly_sign, "Capricorn");

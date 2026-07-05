@@ -3,7 +3,7 @@
 use iced::Task;
 use std::sync::Arc;
 
-use crate::db::{fetch_backtest_data, delete_transaction, insert_transaction};
+use crate::db::{delete_transaction, fetch_backtest_data, insert_transaction};
 use crate::state::{Dashboard, Message};
 
 /// Handle all portfolio/backtest/strategy/transaction messages.
@@ -11,9 +11,15 @@ use crate::state::{Dashboard, Message};
 pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Message>> {
     match message {
         // ── Portfolio ───────────────────────────────────────────────────
-        Message::PortfolioLoaded(Ok(p)) => { state.portfolio = p; Some(Task::none()) }
+        Message::PortfolioLoaded(Ok(p)) => {
+            state.portfolio = p;
+            Some(Task::none())
+        }
         Message::PortfolioLoaded(Err(_)) => Some(Task::none()),
-        Message::PortfolioPnlLoaded(Ok(rows)) => { state.portfolio_pnl = rows; Some(Task::none()) }
+        Message::PortfolioPnlLoaded(Ok(rows)) => {
+            state.portfolio_pnl = rows;
+            Some(Task::none())
+        }
         Message::PortfolioPnlLoaded(Err(_)) => Some(Task::none()),
 
         Message::ImportWatchlistToPortfolio => {
@@ -23,7 +29,8 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
                 let pool3 = Arc::clone(pool);
                 Some(Task::perform(
                     async move {
-                        if let Err(e) = crate::db::import_tickers_to_portfolio(pool2, tickers).await {
+                        if let Err(e) = crate::db::import_tickers_to_portfolio(pool2, tickers).await
+                        {
                             eprintln!("Portfolio import error: {e}");
                         }
                         crate::db::fetch_portfolio(pool3).await
@@ -36,8 +43,14 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
         }
 
         // ── Backtest ────────────────────────────────────────────────────
-        Message::BacktestBuyInput(s) => { state.backtest_buy_input = s; Some(Task::none()) }
-        Message::BacktestSellInput(s) => { state.backtest_sell_input = s; Some(Task::none()) }
+        Message::BacktestBuyInput(s) => {
+            state.backtest_buy_input = s;
+            Some(Task::none())
+        }
+        Message::BacktestSellInput(s) => {
+            state.backtest_sell_input = s;
+            Some(Task::none())
+        }
         Message::SetBacktestWindowChoice(c) => {
             state.backtest_window_choice = c;
             Some(Task::none())
@@ -47,8 +60,8 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
             Some(Task::none())
         }
         Message::RunBacktest => {
-            use nisaba_engine::astrology::{ephemeris::Planet, returns::find_returns};
             use crate::state::BacktestWindowChoice;
+            use nisaba_engine::astrology::{ephemeris::Planet, returns::find_returns};
 
             let buy = state.backtest_buy_input.parse::<f64>().unwrap_or(65.0);
             let sell = state.backtest_sell_input.parse::<f64>().unwrap_or(35.0);
@@ -60,16 +73,25 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
             let time_window = match state.backtest_window_choice {
                 BacktestWindowChoice::All => crate::backtest::TimeWindow::All,
                 BacktestWindowChoice::Last5y => crate::backtest::TimeWindow::LastYears(5),
-                BacktestWindowChoice::SaturnReturnZone | BacktestWindowChoice::JupiterReturnZone => {
-                    let planet = if matches!(state.backtest_window_choice, BacktestWindowChoice::SaturnReturnZone) {
+                BacktestWindowChoice::SaturnReturnZone
+                | BacktestWindowChoice::JupiterReturnZone => {
+                    let planet = if matches!(
+                        state.backtest_window_choice,
+                        BacktestWindowChoice::SaturnReturnZone
+                    ) {
                         Planet::Saturn
                     } else {
                         Planet::Jupiter
                     };
-                    let zone_days = if matches!(planet, Planet::Saturn) { 365 } else { 180 };
+                    let zone_days = if matches!(planet, Planet::Saturn) {
+                        365
+                    } else {
+                        180
+                    };
                     if let Some(ipo) = state.natal_ipo_date {
                         let natal = nisaba_engine::astrology::natal::NatalChart::compute(
-                            &state.selected_ticker, ipo,
+                            &state.selected_ticker,
+                            ipo,
                         );
                         match find_returns(&natal, planet, 60) {
                             Ok(events) => crate::backtest::TimeWindow::ReturnZone {
@@ -233,11 +255,23 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
         }
 
         // ── Transactions ────────────────────────────────────────────────
-        Message::TransactionsLoaded(Ok(txs)) => { state.transactions = txs; Some(Task::none()) }
+        Message::TransactionsLoaded(Ok(txs)) => {
+            state.transactions = txs;
+            Some(Task::none())
+        }
         Message::TransactionsLoaded(Err(_)) => Some(Task::none()),
-        Message::TxTickerInput(s) => { state.tx_ticker_input = s; Some(Task::none()) }
-        Message::TxSharesInput(s) => { state.tx_shares_input = s; Some(Task::none()) }
-        Message::TxPriceInput(s) => { state.tx_price_input = s; Some(Task::none()) }
+        Message::TxTickerInput(s) => {
+            state.tx_ticker_input = s;
+            Some(Task::none())
+        }
+        Message::TxSharesInput(s) => {
+            state.tx_shares_input = s;
+            Some(Task::none())
+        }
+        Message::TxPriceInput(s) => {
+            state.tx_price_input = s;
+            Some(Task::none())
+        }
         Message::TxToggleAction => {
             state.tx_action = if state.tx_action == "BUY" {
                 "SELL".to_string()

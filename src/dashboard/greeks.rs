@@ -28,11 +28,9 @@ fn erf_approx(x: f64) -> f64 {
     let sign = if x >= 0.0 { 1.0 } else { -1.0 };
     let x = x.abs();
     let t = 1.0 / (1.0 + 0.3275911 * x);
-    let poly = t * (0.254829592
-        + t * (-0.284496736
-        + t * (1.421413741
-        + t * (-1.453152027
-        + t * 1.061405429))));
+    let poly = t
+        * (0.254829592
+            + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
     sign * (1.0 - poly * (-x * x).exp())
 }
 
@@ -51,7 +49,7 @@ impl OptionType {
     pub fn label(self) -> &'static str {
         match self {
             Self::Call => "Call",
-            Self::Put  => "Put",
+            Self::Put => "Put",
         }
     }
 }
@@ -126,8 +124,7 @@ pub fn compute_greeks(inputs: &BsInputs) -> Option<BsResult> {
             let price = s * nd1 - k * discount * nd2;
             let delta = nd1;
             // Theta per calendar day (divide annual by 365)
-            let theta = (-(s * npd1 * sigma) / (2.0 * sqrt_t)
-                - r * k * discount * nd2) / 365.0;
+            let theta = (-(s * npd1 * sigma) / (2.0 * sqrt_t) - r * k * discount * nd2) / 365.0;
             let rho = k * t * discount * nd2 / 100.0;
             (price, delta, theta, rho)
         }
@@ -136,8 +133,7 @@ pub fn compute_greeks(inputs: &BsInputs) -> Option<BsResult> {
             let nmd2 = norm_cdf(-d2);
             let price = k * discount * nmd2 - s * nmd1;
             let delta = nd1 - 1.0; // negative for puts
-            let theta = (-(s * npd1 * sigma) / (2.0 * sqrt_t)
-                + r * k * discount * nmd2) / 365.0;
+            let theta = (-(s * npd1 * sigma) / (2.0 * sqrt_t) + r * k * discount * nmd2) / 365.0;
             let rho = -k * t * discount * nmd2 / 100.0;
             (price, delta, theta, rho)
         }
@@ -147,7 +143,14 @@ pub fn compute_greeks(inputs: &BsInputs) -> Option<BsResult> {
     let gamma = npd1 / (s * sigma * sqrt_t);
     let vega = s * npd1 * sqrt_t / 100.0; // per 1% vol move
 
-    Some(BsResult { price, delta, gamma, theta, vega, rho })
+    Some(BsResult {
+        price,
+        delta,
+        gamma,
+        theta,
+        vega,
+        rho,
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -176,7 +179,10 @@ pub fn implied_volatility(
 
     for _ in 0..50 {
         let inputs = BsInputs {
-            spot, strike, time_years, risk_free_rate,
+            spot,
+            strike,
+            time_years,
+            risk_free_rate,
             volatility: sigma,
             option_type,
         };
@@ -198,7 +204,11 @@ pub fn implied_volatility(
     }
 
     // Return best guess even if not fully converged
-    if sigma > 0.001 && sigma < 10.0 { Some(sigma) } else { None }
+    if sigma > 0.001 && sigma < 10.0 {
+        Some(sigma)
+    } else {
+        None
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -213,9 +223,11 @@ mod tests {
     fn test_call_price_sanity() {
         // AAPL-like: $170, $175 strike, 30 days, 5% rate, 25% vol
         let inputs = BsInputs {
-            spot: 170.0, strike: 175.0,
+            spot: 170.0,
+            strike: 175.0,
             time_years: 30.0 / 365.0,
-            risk_free_rate: 0.05, volatility: 0.25,
+            risk_free_rate: 0.05,
+            volatility: 0.25,
             option_type: OptionType::Call,
         };
         let r = compute_greeks(&inputs).unwrap();
@@ -241,16 +253,24 @@ mod tests {
         let sigma = 0.30;
 
         let call = compute_greeks(&BsInputs {
-            spot: s, strike: k, time_years: t,
-            risk_free_rate: r, volatility: sigma,
+            spot: s,
+            strike: k,
+            time_years: t,
+            risk_free_rate: r,
+            volatility: sigma,
             option_type: OptionType::Call,
-        }).unwrap();
+        })
+        .unwrap();
 
         let put = compute_greeks(&BsInputs {
-            spot: s, strike: k, time_years: t,
-            risk_free_rate: r, volatility: sigma,
+            spot: s,
+            strike: k,
+            time_years: t,
+            risk_free_rate: r,
+            volatility: sigma,
             option_type: OptionType::Put,
-        }).unwrap();
+        })
+        .unwrap();
 
         let parity = call.price - put.price - (s - k * (-r * t).exp());
         assert!(parity.abs() < 1e-10, "Put-call parity violated: {parity}");
@@ -259,41 +279,57 @@ mod tests {
     #[test]
     fn test_implied_vol_roundtrip() {
         let inputs = BsInputs {
-            spot: 150.0, strike: 155.0,
+            spot: 150.0,
+            strike: 155.0,
             time_years: 60.0 / 365.0,
-            risk_free_rate: 0.05, volatility: 0.30,
+            risk_free_rate: 0.05,
+            volatility: 0.30,
             option_type: OptionType::Call,
         };
         let price = compute_greeks(&inputs).unwrap().price;
         let iv = implied_volatility(150.0, 155.0, 60.0 / 365.0, 0.05, price, OptionType::Call)
             .expect("IV solve failed");
-        assert!((iv - 0.30).abs() < 0.001, "IV roundtrip: expected 0.30, got {iv:.6}");
+        assert!(
+            (iv - 0.30).abs() < 0.001,
+            "IV roundtrip: expected 0.30, got {iv:.6}"
+        );
     }
 
     #[test]
     fn test_atm_delta_near_half() {
         // ATM call delta should be close to 0.5 (slightly above due to drift)
         let r = compute_greeks(&BsInputs {
-            spot: 100.0, strike: 100.0,
+            spot: 100.0,
+            strike: 100.0,
             time_years: 1.0,
-            risk_free_rate: 0.0, volatility: 0.20,
+            risk_free_rate: 0.0,
+            volatility: 0.20,
             option_type: OptionType::Call,
-        }).unwrap();
+        })
+        .unwrap();
         assert!((r.delta - 0.5).abs() < 0.06, "ATM delta={:.4}", r.delta);
     }
 
     #[test]
     fn test_degenerate_inputs() {
         assert!(compute_greeks(&BsInputs {
-            spot: 0.0, strike: 100.0, time_years: 0.5,
-            risk_free_rate: 0.05, volatility: 0.25,
+            spot: 0.0,
+            strike: 100.0,
+            time_years: 0.5,
+            risk_free_rate: 0.05,
+            volatility: 0.25,
             option_type: OptionType::Call,
-        }).is_none());
+        })
+        .is_none());
 
         assert!(compute_greeks(&BsInputs {
-            spot: 100.0, strike: 100.0, time_years: 0.0,
-            risk_free_rate: 0.05, volatility: 0.25,
+            spot: 100.0,
+            strike: 100.0,
+            time_years: 0.0,
+            risk_free_rate: 0.05,
+            volatility: 0.25,
             option_type: OptionType::Call,
-        }).is_none());
+        })
+        .is_none());
     }
 }

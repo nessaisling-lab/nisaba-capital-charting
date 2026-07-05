@@ -46,18 +46,22 @@ pub struct AppState {
 async fn main() -> Result<()> {
     nisaba_engine::config::load_env_and_log("sidecar");
     tracing_subscriber::fmt()
-        .with_env_filter(std::env::var("RUST_LOG").unwrap_or_else(|_| "sidecar=info,tower_http=info".to_string()))
+        .with_env_filter(
+            std::env::var("RUST_LOG")
+                .unwrap_or_else(|_| "sidecar=info,tower_http=info".to_string()),
+        )
         .init();
 
-    let database_url = std::env::var("DATABASE_URL")
-        .expect("DATABASE_URL not set");
+    let database_url = std::env::var("DATABASE_URL").expect("DATABASE_URL not set");
     let pool = PgPoolOptions::new()
         .max_connections(8)
         .connect(&database_url)
         .await?;
     let pool = Arc::new(pool);
 
-    let api_key = std::env::var("SIDECAR_API_KEY").ok().filter(|k| !k.is_empty());
+    let api_key = std::env::var("SIDECAR_API_KEY")
+        .ok()
+        .filter(|k| !k.is_empty());
     if api_key.is_some() {
         tracing::info!("API key auth enabled (X-API-Key header required)");
     } else {
@@ -79,13 +83,22 @@ async fn main() -> Result<()> {
         .route("/widgets.json", get(widgets::manifest))
         .route("/providers", get(handlers::list_providers))
         .route("/providers/:provider", get(handlers::list_provider_series))
-        .route("/series/:provider/:series_id", get(handlers::series_observations))
+        .route(
+            "/series/:provider/:series_id",
+            get(handlers::series_observations),
+        )
         .route("/tickers", get(handlers::list_tickers))
         .route("/tickers/:ticker/prices", get(handlers::ticker_prices))
         .route("/tickers/:ticker/lagrange", get(handlers::ticker_lagrange))
         .route("/tickers/:ticker/astro", get(handlers::ticker_astro))
-        .route("/tickers/:ticker/fundamentals", get(handlers::ticker_fundamentals))
-        .layer(axum::middleware::from_fn_with_state(state.clone(), auth::api_key_middleware))
+        .route(
+            "/tickers/:ticker/fundamentals",
+            get(handlers::ticker_fundamentals),
+        )
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            auth::api_key_middleware,
+        ))
         .layer(TraceLayer::new_for_http())
         .layer(cors)
         .with_state(state);

@@ -14,7 +14,8 @@ pub fn compute_ticker_score(
     rows: &[PriceRow],
     sentiment: &Option<SentimentScore>,
 ) -> (f32, String) {
-    let latest = rows.first()
+    let latest = rows
+        .first()
         .and_then(|r| r.close.to_string().parse::<f32>().ok())
         .unwrap_or(0.0);
 
@@ -35,22 +36,24 @@ pub fn compute_ticker_score(
         50.0
     };
 
-    let sent_score = sentiment.as_ref()
+    let sent_score = sentiment
+        .as_ref()
         .and_then(|s| s.sentiment_score.as_ref())
         .and_then(|v| v.to_string().parse::<f32>().ok())
         .map(|v| (v + 1.0) * 50.0)
         .unwrap_or(50.0);
 
-    let score = (rsi_v * 0.30 + momentum * 0.30 + macd_score * 0.20 + sent_score * 0.20)
-        .clamp(0.0, 100.0);
+    let score =
+        (rsi_v * 0.30 + momentum * 0.30 + macd_score * 0.20 + sent_score * 0.20).clamp(0.0, 100.0);
 
     let label = match score as u32 {
-        0..=24  => "Extreme Fear",
+        0..=24 => "Extreme Fear",
         25..=44 => "Fear",
         45..=55 => "Neutral",
         56..=75 => "Greed",
-        _       => "Extreme Greed",
-    }.to_string();
+        _ => "Extreme Greed",
+    }
+    .to_string();
 
     (score, label)
 }

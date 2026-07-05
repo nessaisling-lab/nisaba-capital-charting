@@ -14,26 +14,29 @@ use crate::indicators::Indicators;
 pub enum Pattern {
     GoldenCross,
     DeathCross,
-    DoubleTop   { price: f32 },
+    DoubleTop { price: f32 },
     DoubleBottom { price: f32 },
-    Support     { level: f32 },
-    Resistance  { level: f32 },
+    Support { level: f32 },
+    Resistance { level: f32 },
 }
 
 impl Pattern {
     pub fn label(&self) -> String {
         match self {
-            Self::GoldenCross          => "Golden Cross (SMA50 > SMA200)".to_string(),
-            Self::DeathCross           => "Death Cross (SMA50 < SMA200)".to_string(),
-            Self::DoubleTop   { price } => format!("Double Top near ${price:.2}"),
+            Self::GoldenCross => "Golden Cross (SMA50 > SMA200)".to_string(),
+            Self::DeathCross => "Death Cross (SMA50 < SMA200)".to_string(),
+            Self::DoubleTop { price } => format!("Double Top near ${price:.2}"),
             Self::DoubleBottom { price } => format!("Double Bottom near ${price:.2}"),
-            Self::Support     { level } => format!("Support at ${level:.2}"),
-            Self::Resistance  { level } => format!("Resistance at ${level:.2}"),
+            Self::Support { level } => format!("Support at ${level:.2}"),
+            Self::Resistance { level } => format!("Resistance at ${level:.2}"),
         }
     }
 
     pub fn is_bullish(&self) -> bool {
-        matches!(self, Self::GoldenCross | Self::DoubleBottom { .. } | Self::Support { .. })
+        matches!(
+            self,
+            Self::GoldenCross | Self::DoubleBottom { .. } | Self::Support { .. }
+        )
     }
 }
 
@@ -61,7 +64,9 @@ pub fn detect_patterns(prices: &[f32], ind: &Indicators) -> Vec<Pattern> {
 /// Detect Golden Cross (SMA50 crosses above SMA200) and Death Cross (reverse).
 fn detect_cross(ind: &Indicators, patterns: &mut Vec<Pattern>) {
     let len = ind.sma50.len().min(ind.sma200.len());
-    if len < 3 { return; }
+    if len < 3 {
+        return;
+    }
 
     // Look at the last 5 bars for a recent crossover
     let lookback = 5.min(len - 1);
@@ -89,20 +94,26 @@ fn detect_cross(ind: &Indicators, patterns: &mut Vec<Pattern>) {
 /// Detect double top/bottom patterns in the most recent ~60 bars.
 fn detect_double_patterns(prices: &[f32], patterns: &mut Vec<Pattern>) {
     let window = &prices[prices.len().saturating_sub(60)..];
-    if window.len() < 20 { return; }
+    if window.len() < 20 {
+        return;
+    }
 
     // Find local peaks and troughs (using 5-bar neighborhood)
     let mut peaks = Vec::new();
     let mut troughs = Vec::new();
 
     for i in 2..window.len().saturating_sub(2) {
-        if window[i] > window[i - 1] && window[i] > window[i - 2]
-            && window[i] > window[i + 1] && window[i] > window[i + 2]
+        if window[i] > window[i - 1]
+            && window[i] > window[i - 2]
+            && window[i] > window[i + 1]
+            && window[i] > window[i + 2]
         {
             peaks.push((i, window[i]));
         }
-        if window[i] < window[i - 1] && window[i] < window[i - 2]
-            && window[i] < window[i + 1] && window[i] < window[i + 2]
+        if window[i] < window[i - 1]
+            && window[i] < window[i - 2]
+            && window[i] < window[i + 1]
+            && window[i] < window[i + 2]
         {
             troughs.push((i, window[i]));
         }
@@ -116,12 +127,19 @@ fn detect_double_patterns(prices: &[f32], patterns: &mut Vec<Pattern>) {
             if idx_b - idx_a >= 5 {
                 let diff_pct = ((pa - pb) / pa).abs();
                 if diff_pct < 0.02 {
-                    patterns.push(Pattern::DoubleTop { price: (pa + pb) / 2.0 });
+                    patterns.push(Pattern::DoubleTop {
+                        price: (pa + pb) / 2.0,
+                    });
                     break;
                 }
             }
         }
-        if patterns.iter().any(|p| matches!(p, Pattern::DoubleTop { .. })) { break; }
+        if patterns
+            .iter()
+            .any(|p| matches!(p, Pattern::DoubleTop { .. }))
+        {
+            break;
+        }
     }
 
     // Double bottom: two troughs within 2% of each other
@@ -132,32 +150,45 @@ fn detect_double_patterns(prices: &[f32], patterns: &mut Vec<Pattern>) {
             if idx_b - idx_a >= 5 {
                 let diff_pct = ((ta - tb) / ta).abs();
                 if diff_pct < 0.02 {
-                    patterns.push(Pattern::DoubleBottom { price: (ta + tb) / 2.0 });
+                    patterns.push(Pattern::DoubleBottom {
+                        price: (ta + tb) / 2.0,
+                    });
                     break;
                 }
             }
         }
-        if patterns.iter().any(|p| matches!(p, Pattern::DoubleBottom { .. })) { break; }
+        if patterns
+            .iter()
+            .any(|p| matches!(p, Pattern::DoubleBottom { .. }))
+        {
+            break;
+        }
     }
 }
 
 /// Detect support and resistance from repeated bounces/rejections.
 fn detect_support_resistance(prices: &[f32], patterns: &mut Vec<Pattern>) {
     let window = &prices[prices.len().saturating_sub(90)..];
-    if window.len() < 30 { return; }
+    if window.len() < 30 {
+        return;
+    }
 
     // Find lows and highs in 5-bar neighborhoods
     let mut lows = Vec::new();
     let mut highs = Vec::new();
 
     for i in 2..window.len().saturating_sub(2) {
-        if window[i] <= window[i - 1] && window[i] <= window[i - 2]
-            && window[i] <= window[i + 1] && window[i] <= window[i + 2]
+        if window[i] <= window[i - 1]
+            && window[i] <= window[i - 2]
+            && window[i] <= window[i + 1]
+            && window[i] <= window[i + 2]
         {
             lows.push(window[i]);
         }
-        if window[i] >= window[i - 1] && window[i] >= window[i - 2]
-            && window[i] >= window[i + 1] && window[i] >= window[i + 2]
+        if window[i] >= window[i - 1]
+            && window[i] >= window[i - 2]
+            && window[i] >= window[i + 1]
+            && window[i] >= window[i + 2]
         {
             highs.push(window[i]);
         }
@@ -177,7 +208,9 @@ fn detect_support_resistance(prices: &[f32], patterns: &mut Vec<Pattern>) {
 /// Find a price cluster: 3+ values within `threshold` percent of each other.
 /// Returns the average of the cluster if found.
 fn find_cluster(values: &[f32], threshold: f32, min_count: usize) -> Option<f32> {
-    if values.len() < min_count { return None; }
+    if values.len() < min_count {
+        return None;
+    }
     let mut sorted = values.to_vec();
     sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
 
@@ -185,7 +218,9 @@ fn find_cluster(values: &[f32], threshold: f32, min_count: usize) -> Option<f32>
 
     for i in 0..sorted.len() {
         let base = sorted[i];
-        if base == 0.0 { continue; }
+        if base == 0.0 {
+            continue;
+        }
         let mut sum = base;
         let mut count = 1usize;
         for j in (i + 1)..sorted.len() {

@@ -14,11 +14,20 @@ use std::sync::Arc;
 /// GDELT queries targeting finance-relevant geopolitical themes.
 /// v11.4 (Wave 6 follow-up) — GDELT requires explicit parens around OR clauses.
 const GDELT_QUERIES: &[(&str, &str)] = &[
-    ("(sanctions OR \"trade war\" OR tariff)",                       "trade"),
-    ("(\"central bank\" OR \"interest rate\" OR \"monetary policy\")", "monetary"),
-    ("(\"geopolitical risk\" OR \"military conflict\" OR war)",       "conflict"),
-    ("(\"election instability\" OR \"regime change\" OR coup)",       "political"),
-    ("(\"oil supply\" OR OPEC OR \"energy crisis\")",                  "energy"),
+    ("(sanctions OR \"trade war\" OR tariff)", "trade"),
+    (
+        "(\"central bank\" OR \"interest rate\" OR \"monetary policy\")",
+        "monetary",
+    ),
+    (
+        "(\"geopolitical risk\" OR \"military conflict\" OR war)",
+        "conflict",
+    ),
+    (
+        "(\"election instability\" OR \"regime change\" OR coup)",
+        "political",
+    ),
+    ("(\"oil supply\" OR OPEC OR \"energy crisis\")", "energy"),
 ];
 
 const GDELT_API: &str = "https://api.gdeltproject.org/api/v2/doc/doc";
@@ -47,7 +56,7 @@ struct GdeltArticle {
     source_country: Option<String>,
     tone: Option<f64>,
     #[serde(rename = "seendate")]
-    seen_date: Option<String>,  // "20260424T120000Z"
+    seen_date: Option<String>, // "20260424T120000Z"
     domain: Option<String>,
 }
 
@@ -55,10 +64,7 @@ struct GdeltArticle {
 // Public entry point
 // ---------------------------------------------------------------------------
 
-pub async fn fetch_gdelt_events(
-    pool: Arc<sqlx::PgPool>,
-    client: Arc<reqwest::Client>,
-) {
+pub async fn fetch_gdelt_events(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) {
     let mut total_inserted = 0u64;
     let mut errors = 0u32;
 
@@ -82,7 +88,13 @@ pub async fn fetch_gdelt_events(
     } else {
         println!("[GDELT] No new articles inserted.");
     }
-    let status = if errors == 0 { "ok" } else if total_inserted > 0 { "partial" } else { "error" };
+    let status = if errors == 0 {
+        "ok"
+    } else if total_inserted > 0 {
+        "partial"
+    } else {
+        "error"
+    };
     crate::log_fetch(&pool, "gdelt", None, "gdelt_events", status, None).await;
 }
 
@@ -107,9 +119,11 @@ async fn fetch_one_query(
         let mut last_err = None;
         let mut result_body = None;
         for attempt in 0..MAX_RETRIES {
-            match client.get(&url)
+            match client
+                .get(&url)
                 .timeout(std::time::Duration::from_secs(15))
-                .send().await
+                .send()
+                .await
             {
                 Ok(resp) => {
                     let status = resp.status();
@@ -131,8 +145,11 @@ async fn fetch_one_query(
                 }
                 Err(e) if e.is_timeout() && attempt + 1 < MAX_RETRIES => {
                     let wait = RETRY_BASE_SECS * (1 << attempt);
-                    eprintln!("[GDELT] {category}: timeout, retrying in {wait}s (attempt {}/{})",
-                        attempt + 1, MAX_RETRIES);
+                    eprintln!(
+                        "[GDELT] {category}: timeout, retrying in {wait}s (attempt {}/{})",
+                        attempt + 1,
+                        MAX_RETRIES
+                    );
                     tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
                     last_err = Some(e.into());
                     continue;
@@ -144,7 +161,11 @@ async fn fetch_one_query(
         }
         match result_body {
             Some(b) => b,
-            None => return Err(last_err.unwrap_or_else(|| anyhow::anyhow!("GDELT: max retries exceeded"))),
+            None => {
+                return Err(
+                    last_err.unwrap_or_else(|| anyhow::anyhow!("GDELT: max retries exceeded"))
+                )
+            }
         }
     };
 
@@ -152,8 +173,11 @@ async fn fetch_one_query(
     let body_trimmed = body.trim();
     if body_trimmed.is_empty() || !body_trimmed.starts_with('{') {
         if !body_trimmed.is_empty() {
-            eprintln!("[GDELT] {category}: non-JSON response ({}B): {}",
-                body.len(), &body[..body.len().min(120)]);
+            eprintln!(
+                "[GDELT] {category}: non-JSON response ({}B): {}",
+                body.len(),
+                &body[..body.len().min(120)]
+            );
         }
         return Ok(0);
     }
@@ -161,8 +185,10 @@ async fn fetch_one_query(
     let parsed: GdeltResponse = match serde_json::from_str(body_trimmed) {
         Ok(p) => p,
         Err(e) => {
-            eprintln!("[GDELT] {category}: JSON parse error: {e} — body preview: {}",
-                &body[..body.len().min(200)]);
+            eprintln!(
+                "[GDELT] {category}: JSON parse error: {e} — body preview: {}",
+                &body[..body.len().min(200)]
+            );
             return Ok(0);
         }
     };
@@ -189,7 +215,9 @@ async fn fetch_one_query(
         let source_country = article.source_country.as_deref();
 
         // Parse GDELT date format: "20260424T120000Z" -> DateTime
-        let published_at = article.seen_date.as_ref()
+        let published_at = article
+            .seen_date
+            .as_ref()
             .and_then(|d| chrono::NaiveDateTime::parse_from_str(d, "%Y%m%dT%H%M%SZ").ok())
             .map(|dt| dt.and_utc())
             .unwrap_or_else(chrono::Utc::now);

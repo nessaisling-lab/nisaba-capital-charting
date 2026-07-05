@@ -21,7 +21,9 @@ impl WatchlistRow {
     /// Quick composite score from available non-price signals.
     pub fn quick_score(&self) -> f32 {
         let astro = self.astro_score.map(|v| v as f32).unwrap_or(50.0);
-        let sent = self.sentiment_score.as_ref()
+        let sent = self
+            .sentiment_score
+            .as_ref()
             .and_then(|v| v.to_string().parse::<f32>().ok())
             .map(|v| (v + 1.0) * 50.0)
             .unwrap_or(50.0);
@@ -35,18 +37,18 @@ impl WatchlistRow {
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct UniverseRow {
-    pub ticker:       String,
+    pub ticker: String,
     pub company_name: Option<String>,
-    pub sector:       Option<String>,
-    pub score:        f32,
-    pub label:        String,
-    pub astro_score:  Option<f32>,
-    pub fin_score:    Option<f32>,
-    pub macro_score:  Option<f32>,
-    pub short_score:  Option<f32>,
-    pub concordance:  Option<String>,
+    pub sector: Option<String>,
+    pub score: f32,
+    pub label: String,
+    pub astro_score: Option<f32>,
+    pub fin_score: Option<f32>,
+    pub macro_score: Option<f32>,
+    pub short_score: Option<f32>,
+    pub concordance: Option<String>,
     /// v11.4 (Wave 6.A4) — fresh source count, 0-5. Drives `●●●●○` badge.
-    pub fresh_count:  Option<i32>,
+    pub fresh_count: Option<i32>,
 }
 
 /// Fetch a page of the scored universe, with optional zone, sector, and search filters.
@@ -117,14 +119,14 @@ pub async fn fetch_universe_page(
     );
 
     sqlx::query_as::<_, UniverseRow>(&query)
-    .bind(&zone_filter)
-    .bind(&sector_filter)
-    .bind(limit)
-    .bind(offset)
-    .bind(&search_pattern)
-    .fetch_all(pool.as_ref())
-    .await
-    .ctx("fetch_universe_page")
+        .bind(&zone_filter)
+        .bind(&sector_filter)
+        .bind(limit)
+        .bind(offset)
+        .bind(&search_pattern)
+        .fetch_all(pool.as_ref())
+        .await
+        .ctx("fetch_universe_page")
 }
 
 /// Count total rows matching current filters (for pagination display).
@@ -174,9 +176,7 @@ pub async fn fetch_universe_count(
 }
 
 /// Fetch distinct sectors that have scored tickers.
-pub async fn fetch_available_sectors(
-    pool: Arc<PgPool>,
-) -> Result<Vec<String>, String> {
+pub async fn fetch_available_sectors(pool: Arc<PgPool>) -> Result<Vec<String>, String> {
     sqlx::query_scalar(
         "SELECT DISTINCT cm.sector
          FROM company_metadata cm
@@ -193,15 +193,13 @@ pub async fn fetch_available_sectors(
 #[derive(Debug, Clone, sqlx::FromRow)]
 #[allow(dead_code)]
 pub struct SectorSummary {
-    pub sector:         String,
-    pub avg_astro:      Option<f64>,
-    pub avg_lagrange:   Option<f64>,
-    pub ticker_count:   i64,
+    pub sector: String,
+    pub avg_astro: Option<f64>,
+    pub avg_lagrange: Option<f64>,
+    pub ticker_count: i64,
 }
 
-pub async fn fetch_sector_summaries(
-    pool: Arc<PgPool>,
-) -> Result<Vec<SectorSummary>, String> {
+pub async fn fetch_sector_summaries(pool: Arc<PgPool>) -> Result<Vec<SectorSummary>, String> {
     sqlx::query_as::<_, SectorSummary>(
         "WITH latest_date AS (
              SELECT MAX(score_date) AS d FROM lagrange_history
@@ -229,19 +227,19 @@ pub async fn fetch_sector_summaries(
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct CompareRow {
-    pub ticker:       String,
-    pub pe_ratio:     Option<f64>,
-    pub pb_ratio:     Option<f64>,
-    pub ps_ratio:     Option<f64>,
-    pub ev_ebitda:    Option<f64>,
-    pub peg_ratio:    Option<f64>,
-    pub roe:          Option<f64>,
-    pub net_margin:   Option<f64>,
-    pub debt_equity:  Option<f64>,
-    pub fcf:          Option<i64>,
-    pub market_cap:   Option<i64>,
-    pub astro_score:  Option<f64>,
-    pub astro_label:  Option<String>,
+    pub ticker: String,
+    pub pe_ratio: Option<f64>,
+    pub pb_ratio: Option<f64>,
+    pub ps_ratio: Option<f64>,
+    pub ev_ebitda: Option<f64>,
+    pub peg_ratio: Option<f64>,
+    pub roe: Option<f64>,
+    pub net_margin: Option<f64>,
+    pub debt_equity: Option<f64>,
+    pub fcf: Option<i64>,
+    pub market_cap: Option<i64>,
+    pub astro_score: Option<f64>,
+    pub astro_label: Option<String>,
 }
 
 pub async fn fetch_compare_data(
@@ -272,10 +270,7 @@ pub async fn fetch_compare_data(
 }
 
 /// Fetch up to 6 sector peers for a given ticker (same sector, exclude self).
-pub async fn fetch_sector_peers(
-    pool: Arc<PgPool>,
-    ticker: String,
-) -> Result<Vec<String>, String> {
+pub async fn fetch_sector_peers(pool: Arc<PgPool>, ticker: String) -> Result<Vec<String>, String> {
     sqlx::query_scalar::<_, String>(
         "SELECT cm2.ticker
          FROM company_metadata cm1
@@ -339,7 +334,9 @@ pub async fn fetch_market_fear_greed(pool: Arc<PgPool>) -> Result<(f32, String),
              50.0::float8)
          FROM latest l JOIN sma s USING (ticker)",
     )
-    .fetch_one(pool.as_ref()).await.ctx("fetch_market_fear_greed/breadth")?;
+    .fetch_one(pool.as_ref())
+    .await
+    .ctx("fetch_market_fear_greed/breadth")?;
 
     let sentiment: f64 = sqlx::query_scalar(
         "SELECT COALESCE(
@@ -352,7 +349,9 @@ pub async fn fetch_market_fear_greed(pool: Arc<PgPool>) -> Result<(f32, String),
              ORDER BY ticker, fetch_date DESC
          ) sub",
     )
-    .fetch_one(pool.as_ref()).await.ctx("fetch_market_fear_greed/sentiment")?;
+    .fetch_one(pool.as_ref())
+    .await
+    .ctx("fetch_market_fear_greed/sentiment")?;
 
     let buy_ratio: f64 = sqlx::query_scalar(
         "SELECT COALESCE(
@@ -368,16 +367,19 @@ pub async fn fetch_market_fear_greed(pool: Arc<PgPool>) -> Result<(f32, String),
              ORDER BY ticker, period DESC
          ) sub",
     )
-    .fetch_one(pool.as_ref()).await.ctx("fetch_market_fear_greed/buy_ratio")?;
+    .fetch_one(pool.as_ref())
+    .await
+    .ctx("fetch_market_fear_greed/buy_ratio")?;
 
     let score = (breadth * 0.50 + sentiment * 0.30 + buy_ratio * 0.20) as f32;
     let label = match score as u32 {
-        0..=24  => "Extreme Fear",
+        0..=24 => "Extreme Fear",
         25..=44 => "Fear",
         45..=55 => "Neutral",
         56..=75 => "Greed",
-        _       => "Extreme Greed",
-    }.to_string();
+        _ => "Extreme Greed",
+    }
+    .to_string();
 
     Ok((score, label))
 }
@@ -408,7 +410,7 @@ pub async fn fetch_alerts(pool: Arc<PgPool>) -> Result<Vec<LagrangeAlert>, Strin
         "SELECT id, ticker, alert_date, score, label, prev_label, alert_type, is_read
          FROM lagrange_alerts
          ORDER BY alert_date DESC, ticker ASC
-         LIMIT 50"
+         LIMIT 50",
     )
     .fetch_all(pool.as_ref())
     .await

@@ -12,16 +12,11 @@
 //!   - House cusps + Ascendant + MC for location-aware charts
 
 use swiss_eph::safe::{
-    self as swe,
-    CalcFlags,
-    HouseSystem,
-    HouseCusps,
-    Position as SwePosition,
-    Planet as SwePlanet,
+    self as swe, CalcFlags, HouseCusps, HouseSystem, Planet as SwePlanet, Position as SwePosition,
 };
 
 use super::ephemeris::{
-    Planet, PlanetSnapshot, ecliptic_to_declination, longitude_to_sign, norm360, snapshot_all,
+    ecliptic_to_declination, longitude_to_sign, norm360, snapshot_all, Planet, PlanetSnapshot,
 };
 
 // ---------------------------------------------------------------------------
@@ -32,19 +27,19 @@ use super::ephemeris::{
 /// Returns `None` for SouthNode (computed as NorthNode + 180°).
 fn to_swe_planet(planet: Planet) -> Option<SwePlanet> {
     match planet {
-        Planet::Sun       => Some(SwePlanet::Sun),
-        Planet::Moon      => Some(SwePlanet::Moon),
-        Planet::Mercury   => Some(SwePlanet::Mercury),
-        Planet::Venus     => Some(SwePlanet::Venus),
-        Planet::Mars      => Some(SwePlanet::Mars),
-        Planet::Jupiter   => Some(SwePlanet::Jupiter),
-        Planet::Saturn    => Some(SwePlanet::Saturn),
-        Planet::Uranus    => Some(SwePlanet::Uranus),
-        Planet::Neptune   => Some(SwePlanet::Neptune),
-        Planet::Pluto     => Some(SwePlanet::Pluto),
+        Planet::Sun => Some(SwePlanet::Sun),
+        Planet::Moon => Some(SwePlanet::Moon),
+        Planet::Mercury => Some(SwePlanet::Mercury),
+        Planet::Venus => Some(SwePlanet::Venus),
+        Planet::Mars => Some(SwePlanet::Mars),
+        Planet::Jupiter => Some(SwePlanet::Jupiter),
+        Planet::Saturn => Some(SwePlanet::Saturn),
+        Planet::Uranus => Some(SwePlanet::Uranus),
+        Planet::Neptune => Some(SwePlanet::Neptune),
+        Planet::Pluto => Some(SwePlanet::Pluto),
         Planet::NorthNode => Some(SwePlanet::TrueNode),
         Planet::SouthNode => None, // derived from NorthNode
-        Planet::Chiron    => Some(SwePlanet::Chiron),
+        Planet::Chiron => Some(SwePlanet::Chiron),
     }
 }
 
@@ -260,7 +255,10 @@ mod tests {
         // Jan 1, 2000 12:00 UT — Sun should be ~280° (Capricorn)
         let jdn = date_to_jdn(2000, 1, 1, 12.0);
         let (lon, speed, _dec) = calc_position(Planet::Sun, jdn).unwrap();
-        assert!(lon > 270.0 && lon < 290.0, "Sun lon at J2000 unexpected: {lon}");
+        assert!(
+            lon > 270.0 && lon < 290.0,
+            "Sun lon at J2000 unexpected: {lon}"
+        );
         assert!(speed > 0.0, "Sun should be direct: {speed}");
     }
 
@@ -275,11 +273,16 @@ mod tests {
             let meeus = meeus_snaps.iter().find(|s| s.planet == planet).unwrap();
             let precise = precise_snaps.iter().find(|s| s.planet == planet).unwrap();
             let mut diff = (meeus.longitude - precise.longitude).abs();
-            if diff > 180.0 { diff = 360.0 - diff; }
+            if diff > 180.0 {
+                diff = 360.0 - diff;
+            }
             assert!(
                 diff < 1.0,
                 "{:?}: Meeus={:.2}° vs SwissEph={:.2}° (diff={:.2}°)",
-                planet, meeus.longitude, precise.longitude, diff,
+                planet,
+                meeus.longitude,
+                precise.longitude,
+                diff,
             );
         }
     }
@@ -289,16 +292,22 @@ mod tests {
         let _guard = super::SWE_TEST_LOCK.lock().unwrap();
         let jdn = date_to_jdn(2024, 6, 15, 12.0);
         for planet in [Planet::NorthNode, Planet::SouthNode] {
-            let (lon, _speed, _dec) = calc_position(planet, jdn)
-                .unwrap_or_else(|e| panic!("{:?} failed: {e}", planet));
-            assert!(lon >= 0.0 && lon < 360.0, "{:?} lon out of range: {lon}", planet);
+            let (lon, _speed, _dec) =
+                calc_position(planet, jdn).unwrap_or_else(|e| panic!("{:?} failed: {e}", planet));
+            assert!(
+                lon >= 0.0 && lon < 360.0,
+                "{:?} lon out of range: {lon}",
+                planet
+            );
         }
 
         // North Node + South Node should be exactly 180° apart
         let (north, _, _) = calc_position(Planet::NorthNode, jdn).unwrap();
         let (south, _, _) = calc_position(Planet::SouthNode, jdn).unwrap();
         let mut diff = (north - south).abs();
-        if diff > 180.0 { diff = 360.0 - diff; }
+        if diff > 180.0 {
+            diff = 360.0 - diff;
+        }
         assert!(
             (diff - 180.0).abs() < 0.01,
             "Nodes not opposite: North={north:.2}° South={south:.2}° diff={diff:.2}°",
@@ -342,8 +351,14 @@ mod tests {
             );
         }
         // Verify nodes are present
-        assert!(snaps.iter().any(|s| s.planet == Planet::NorthNode), "NorthNode missing");
-        assert!(snaps.iter().any(|s| s.planet == Planet::SouthNode), "SouthNode missing");
+        assert!(
+            snaps.iter().any(|s| s.planet == Planet::NorthNode),
+            "NorthNode missing"
+        );
+        assert!(
+            snaps.iter().any(|s| s.planet == Planet::SouthNode),
+            "SouthNode missing"
+        );
     }
 
     #[test]
@@ -366,7 +381,11 @@ mod tests {
         assert!(houses.mc >= 0.0 && houses.mc < 360.0);
         // All 12 cusps should be valid
         for (i, &cusp) in houses.cusps.iter().enumerate() {
-            assert!(cusp >= 0.0 && cusp < 360.0, "Cusp {} out of range: {cusp}", i + 1);
+            assert!(
+                cusp >= 0.0 && cusp < 360.0,
+                "Cusp {} out of range: {cusp}",
+                i + 1
+            );
         }
     }
 }

@@ -26,21 +26,32 @@ async fn fetch_13f_holdings(
     client: &reqwest::Client,
 ) -> Result<u64> {
     let url = format!("https://data.sec.gov/submissions/CIK{institution_cik}.json");
-    let resp = client.get(&url).send().await
+    let resp = client
+        .get(&url)
+        .send()
+        .await
         .context("EDGAR submissions request failed")?;
 
     if !resp.status().is_success() {
         anyhow::bail!("EDGAR returned HTTP {}", resp.status());
     }
 
-    let body: serde_json::Value = resp.json().await
+    let body: serde_json::Value = resp
+        .json()
+        .await
         .context("Failed to parse EDGAR submissions JSON")?;
 
-    let recent       = &body["filings"]["recent"];
-    let forms        = recent["form"].as_array().context("No forms array")?;
-    let accessions   = recent["accessionNumber"].as_array().context("No accessionNumber array")?;
-    let filing_dates = recent["filingDate"].as_array().context("No filingDate array")?;
-    let report_dates = recent["reportDate"].as_array().context("No reportDate array")?;
+    let recent = &body["filings"]["recent"];
+    let forms = recent["form"].as_array().context("No forms array")?;
+    let accessions = recent["accessionNumber"]
+        .as_array()
+        .context("No accessionNumber array")?;
+    let filing_dates = recent["filingDate"]
+        .as_array()
+        .context("No filingDate array")?;
+    let report_dates = recent["reportDate"]
+        .as_array()
+        .context("No reportDate array")?;
 
     let idx = forms
         .iter()
@@ -49,39 +60,44 @@ async fn fetch_13f_holdings(
         .map(|(i, _)| i)
         .context("No 13F-HR found for this institution")?;
 
-    let accession = accessions.get(idx).and_then(|v| v.as_str())
+    let accession = accessions
+        .get(idx)
+        .and_then(|v| v.as_str())
         .context("Missing accessionNumber")?;
 
-    let exists: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM filings WHERE accession_number = $1)",
-    )
-    .bind(accession)
-    .fetch_one(pool)
-    .await
-    .unwrap_or(false);
+    let exists: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM filings WHERE accession_number = $1)")
+            .bind(accession)
+            .fetch_one(pool)
+            .await
+            .unwrap_or(false);
 
-    if exists { return Ok(0); }
+    if exists {
+        return Ok(0);
+    }
 
     let filing_date_str = filing_dates.get(idx).and_then(|v| v.as_str()).unwrap_or("");
     let report_date_str = report_dates.get(idx).and_then(|v| v.as_str()).unwrap_or("");
     let filing_date = NaiveDate::parse_from_str(filing_date_str, "%Y-%m-%d")
         .unwrap_or_else(|_| Utc::now().date_naive());
-    let report_date = NaiveDate::parse_from_str(report_date_str, "%Y-%m-%d")
-        .unwrap_or(filing_date);
+    let report_date = NaiveDate::parse_from_str(report_date_str, "%Y-%m-%d").unwrap_or(filing_date);
 
-    let cik_numeric      = institution_cik.trim_start_matches('0');
+    let cik_numeric = institution_cik.trim_start_matches('0');
     let accession_nodash = accession.replace('-', "");
 
     tokio::time::sleep(Duration::from_millis(200)).await;
-    let index_url = format!(
-        "https://www.sec.gov/Archives/edgar/data/{cik_numeric}/{accession_nodash}/"
-    );
-    let index_html = client.get(&index_url).send().await
+    let index_url =
+        format!("https://www.sec.gov/Archives/edgar/data/{cik_numeric}/{accession_nodash}/");
+    let index_html = client
+        .get(&index_url)
+        .send()
+        .await
         .context("Index fetch failed")?
-        .text().await
+        .text()
+        .await
         .context("Failed to read index")?;
 
-    let xml_path  = find_infotable_in_index(&index_html)
+    let xml_path = find_infotable_in_index(&index_html)
         .context("No information table XML found in filing index")?;
     let edgar_url = format!("https://www.sec.gov{xml_path}");
 
@@ -102,7 +118,10 @@ async fn fetch_13f_holdings(
     .context("Failed to insert 13F filing")?;
 
     tokio::time::sleep(Duration::from_millis(200)).await;
-    let xml_resp = client.get(&edgar_url).send().await
+    let xml_resp = client
+        .get(&edgar_url)
+        .send()
+        .await
         .context("XML fetch failed")?;
 
     if !xml_resp.status().is_success() {
@@ -111,7 +130,15 @@ async fn fetch_13f_holdings(
 
     let xml = xml_resp.text().await.context("Failed to read XML")?;
 
-    parse_and_insert_13f(&xml, accession, institution_cik, institution_name, report_date, pool).await
+    parse_and_insert_13f(
+        &xml,
+        accession,
+        institution_cik,
+        institution_name,
+        report_date,
+        pool,
+    )
+    .await
 }
 
 async fn parse_and_insert_13f(
@@ -122,15 +149,19 @@ async fn parse_and_insert_13f(
     report_period: NaiveDate,
     pool: &sqlx::PgPool,
 ) -> Result<u64> {
-    let opts = roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() };
-    let doc  = roxmltree::Document::parse_with_options(xml, opts)
-        .context("Failed to parse 13F XML")?;
+    let opts = roxmltree::ParsingOptions {
+        allow_dtd: true,
+        ..Default::default()
+    };
+    let doc =
+        roxmltree::Document::parse_with_options(xml, opts).context("Failed to parse 13F XML")?;
     let root = doc.root_element();
 
     let mut inserted = 0u64;
 
     for entry in root.descendants().filter(|n| n.has_tag_name("infoTable")) {
-        let cusip = match entry.descendants()
+        let cusip = match entry
+            .descendants()
             .find(|n| n.has_tag_name("cusip"))
             .and_then(|n| n.text())
             .map(|s| s.trim().to_string())
@@ -139,26 +170,32 @@ async fn parse_and_insert_13f(
             None => continue,
         };
 
-        let ticker = match crate::cusip_map().iter().find(|(c, _)| *c == cusip.as_str()) {
+        let ticker = match crate::cusip_map()
+            .iter()
+            .find(|(c, _)| *c == cusip.as_str())
+        {
             Some((_, t)) => *t,
             None => continue,
         };
 
-        let value_str = entry.descendants()
+        let value_str = entry
+            .descendants()
             .find(|n| n.has_tag_name("value"))
             .and_then(|n| n.text())
             .unwrap_or("0");
         let value_thousands: i64 = value_str.trim().replace(',', "").parse().unwrap_or(0);
-        let market_value = rust_decimal::Decimal::from(value_thousands)
-            * rust_decimal::Decimal::from(1000);
+        let market_value =
+            rust_decimal::Decimal::from(value_thousands) * rust_decimal::Decimal::from(1000);
 
-        let shares_str = entry.descendants()
+        let shares_str = entry
+            .descendants()
             .find(|n| n.has_tag_name("sshPrnamt"))
             .and_then(|n| n.text())
             .unwrap_or("0");
         let shares_held: i64 = shares_str.trim().replace(',', "").parse().unwrap_or(0);
 
-        let investment_discretion = entry.descendants()
+        let investment_discretion = entry
+            .descendants()
             .find(|n| n.has_tag_name("investmentDiscretion"))
             .and_then(|n| n.text())
             .map(|s| s.trim().to_string());
@@ -194,7 +231,7 @@ fn find_infotable_in_index(html: &str) -> Option<String> {
     while let Some(pos) = search.find("href=\"") {
         let rest = &search[pos + 6..];
         if let Some(end) = rest.find('"') {
-            let href  = &rest[..end];
+            let href = &rest[..end];
             let lower = href.to_lowercase();
             if lower.ends_with(".xml") && !lower.contains("-index") {
                 if lower.contains("infotable") || lower.contains("information") {

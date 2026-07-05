@@ -36,7 +36,7 @@ const IPO_FORMS: &[&str] = &["10-K", "10-K405", "10-KSB", "S-1", "SB-2", "20-F",
 #[derive(Debug, Deserialize)]
 struct EdgarCompanyEntry {
     cik_str: u64,
-    ticker:  String,
+    ticker: String,
 }
 
 // company_tickers.json is keyed by sequential string integers: {"0": {...}, "1": {...}}
@@ -50,21 +50,21 @@ struct EdgarSubmissions {
 #[derive(Debug, Deserialize)]
 struct EdgarFilings {
     recent: EdgarRecentFilings,
-    files:  Vec<EdgarFilingFile>,
+    files: Vec<EdgarFilingFile>,
 }
 
 #[derive(Debug, Deserialize)]
 struct EdgarRecentFilings {
-    form:        Vec<String>,
+    form: Vec<String>,
     #[serde(rename = "filingDate")]
     filing_date: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
 struct EdgarFilingFile {
-    name:         String,
+    name: String,
     #[serde(rename = "filingFrom")]
-    filing_from:  Option<String>,
+    filing_from: Option<String>,
 }
 
 // ---------------------------------------------------------------------------
@@ -124,12 +124,15 @@ pub async fn enrich_first_filing_dates_with_cik(
                     return;
                 }
             };
-            println!("[EDGAR-Enrich] CIK map loaded ({} companies).", owned_map.len());
+            println!(
+                "[EDGAR-Enrich] CIK map loaded ({} companies).",
+                owned_map.len()
+            );
             &owned_map
         }
     };
 
-    let mut enriched  = 0usize;
+    let mut enriched = 0usize;
     let mut not_found = 0usize;
     // CIK → date cache: lets share-class variants (ADAMG, ADAMH…) reuse the
     // date already fetched for the primary ticker without an extra API call.
@@ -138,18 +141,19 @@ pub async fn enrich_first_filing_dates_with_cik(
     for ticker in &to_enrich {
         let cik = match cik_map.get(ticker.as_str()) {
             Some(c) => *c,
-            None => { not_found += 1; continue; }
+            None => {
+                not_found += 1;
+                continue;
+            }
         };
 
         // Reuse cached date for share-class variants sharing the same CIK
         if let Some(&cached_date) = cik_date_cache.get(&cik) {
-            let _ = sqlx::query(
-                "UPDATE company_metadata SET ipo_date = $1 WHERE ticker = $2",
-            )
-            .bind(cached_date)
-            .bind(ticker)
-            .execute(pool.as_ref())
-            .await;
+            let _ = sqlx::query("UPDATE company_metadata SET ipo_date = $1 WHERE ticker = $2")
+                .bind(cached_date)
+                .bind(ticker)
+                .execute(pool.as_ref())
+                .await;
             crate::enrich_common::seed_one_natal_chart(pool.as_ref(), ticker, cached_date).await;
             enriched += 1;
             continue;
@@ -159,13 +163,12 @@ pub async fn enrich_first_filing_dates_with_cik(
 
         match find_earliest_filing(cik, &client, &user_agent).await {
             Ok(Some(date)) => {
-                let result = sqlx::query(
-                    "UPDATE company_metadata SET ipo_date = $1 WHERE ticker = $2",
-                )
-                .bind(date)
-                .bind(ticker)
-                .execute(pool.as_ref())
-                .await;
+                let result =
+                    sqlx::query("UPDATE company_metadata SET ipo_date = $1 WHERE ticker = $2")
+                        .bind(date)
+                        .bind(ticker)
+                        .execute(pool.as_ref())
+                        .await;
 
                 if result.is_ok() {
                     cik_date_cache.insert(cik, date);
@@ -174,14 +177,14 @@ pub async fn enrich_first_filing_dates_with_cik(
                     enriched += 1;
                 }
             }
-            Ok(None)  => { not_found += 1; }
-            Err(e)    => eprintln!("[EDGAR-Enrich] {ticker} (CIK {cik}): {e}"),
+            Ok(None) => {
+                not_found += 1;
+            }
+            Err(e) => eprintln!("[EDGAR-Enrich] {ticker} (CIK {cik}): {e}"),
         }
     }
 
-    println!(
-        "[EDGAR-Enrich] Done — {enriched} dated, {not_found} not found in EDGAR."
-    );
+    println!("[EDGAR-Enrich] Done — {enriched} dated, {not_found} not found in EDGAR.");
 }
 
 // ---------------------------------------------------------------------------
@@ -203,7 +206,9 @@ pub async fn fetch_cik_map(
         anyhow::bail!("EDGAR tickers HTTP {}", resp.status());
     }
 
-    let raw: CompanyTickersJson = resp.json().await
+    let raw: CompanyTickersJson = resp
+        .json()
+        .await
         .context("Failed to parse EDGAR company_tickers.json")?;
 
     let map: HashMap<String, u64> = raw
@@ -224,7 +229,7 @@ async fn find_earliest_filing(
     user_agent: &str,
 ) -> Result<Option<NaiveDate>> {
     let padded = format!("{cik:010}");
-    let url    = format!("{EDGAR_SUBMISSIONS_BASE}/CIK{padded}.json");
+    let url = format!("{EDGAR_SUBMISSIONS_BASE}/CIK{padded}.json");
 
     let resp = client
         .get(&url)
@@ -236,11 +241,16 @@ async fn find_earliest_filing(
         anyhow::bail!("EDGAR submissions HTTP {}", resp.status());
     }
 
-    let body: EdgarSubmissions = resp.json().await
+    let body: EdgarSubmissions = resp
+        .json()
+        .await
         .context("Failed to parse EDGAR submissions")?;
 
     // Scan recent filings for the earliest IPO-type form
-    let recent_min: Option<NaiveDate> = body.filings.recent.form
+    let recent_min: Option<NaiveDate> = body
+        .filings
+        .recent
+        .form
         .iter()
         .zip(body.filings.recent.filing_date.iter())
         .filter(|(form, _)| IPO_FORMS.contains(&form.as_str()))
@@ -253,7 +263,10 @@ async fn find_earliest_filing(
     }
 
     // Find the oldest archived batch and fetch it (one more call)
-    let oldest_file = body.filings.files.iter()
+    let oldest_file = body
+        .filings
+        .files
+        .iter()
         .min_by_key(|f| f.filing_from.as_deref().unwrap_or("9999-12-31"));
 
     let archive_min = match oldest_file {
@@ -262,7 +275,7 @@ async fn find_earliest_filing(
             tokio::time::sleep(std::time::Duration::from_millis(200)).await;
             let archive_url = format!("{EDGAR_SUBMISSIONS_BASE}/{}", f.name);
             match fetch_archive_min(&archive_url, client, user_agent).await {
-                Ok(d)  => d,
+                Ok(d) => d,
                 Err(e) => {
                     eprintln!("[EDGAR-Enrich] Archive fetch failed ({archive_url}): {e}");
                     None
@@ -292,7 +305,8 @@ async fn fetch_archive_min(
 
     let body: EdgarRecentFilings = resp.json().await?;
 
-    let min = body.form
+    let min = body
+        .form
         .iter()
         .zip(body.filing_date.iter())
         .filter(|(form, _)| IPO_FORMS.contains(&form.as_str()))
@@ -305,4 +319,3 @@ async fn fetch_archive_min(
 // ---------------------------------------------------------------------------
 // Natal chart seeder (same pattern as other enrich modules)
 // ---------------------------------------------------------------------------
-

@@ -25,21 +25,21 @@ use std::sync::Arc;
 const API_BASE: &str = "https://api.worldbank.org/v2";
 
 const INDICATORS: &[(&str, &str, &str)] = &[
-    ("NY.GDP.MKTP.CD",       "GDP (current US$)",                "USD"),
-    ("NY.GDP.MKTP.KD.ZG",    "GDP growth (annual %)",            "%"),
-    ("FP.CPI.TOTL.ZG",       "Inflation, consumer prices (YoY %)", "%"),
-    ("SL.UEM.TOTL.ZS",       "Unemployment (%)",                  "%"),
-    ("GC.DOD.TOTL.GD.ZS",    "Govt debt / GDP (%)",               "%"),
-    ("BX.KLT.DINV.WD.GD.ZS", "FDI net inflows / GDP (%)",         "%"),
-    ("NE.EXP.GNFS.ZS",       "Exports / GDP (%)",                 "%"),
-    ("NE.IMP.GNFS.ZS",       "Imports / GDP (%)",                 "%"),
-    ("SP.POP.TOTL",          "Population (total)",                "people"),
-    ("NV.IND.TOTL.ZS",       "Industry / GDP (%)",                "%"),
+    ("NY.GDP.MKTP.CD", "GDP (current US$)", "USD"),
+    ("NY.GDP.MKTP.KD.ZG", "GDP growth (annual %)", "%"),
+    ("FP.CPI.TOTL.ZG", "Inflation, consumer prices (YoY %)", "%"),
+    ("SL.UEM.TOTL.ZS", "Unemployment (%)", "%"),
+    ("GC.DOD.TOTL.GD.ZS", "Govt debt / GDP (%)", "%"),
+    ("BX.KLT.DINV.WD.GD.ZS", "FDI net inflows / GDP (%)", "%"),
+    ("NE.EXP.GNFS.ZS", "Exports / GDP (%)", "%"),
+    ("NE.IMP.GNFS.ZS", "Imports / GDP (%)", "%"),
+    ("SP.POP.TOTL", "Population (total)", "people"),
+    ("NV.IND.TOTL.ZS", "Industry / GDP (%)", "%"),
 ];
 
 const COUNTRIES: &[&str] = &[
-    "USA", "CHN", "JPN", "DEU", "GBR", "FRA", "IND", "ITA", "CAN", "BRA",
-    "RUS", "EMU", // Eurozone aggregate
+    "USA", "CHN", "JPN", "DEU", "GBR", "FRA", "IND", "ITA", "CAN", "BRA", "RUS",
+    "EMU", // Eurozone aggregate
 ];
 
 #[derive(Debug, Deserialize)]
@@ -84,15 +84,15 @@ pub async fn fetch_all(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) ->
     }
     println!(
         "[world_bank] done — {} obs across {} countries × {} indicators ({} errors)",
-        total_inserted, COUNTRIES.len(), INDICATORS.len(), total_errors
+        total_inserted,
+        COUNTRIES.len(),
+        INDICATORS.len(),
+        total_errors
     );
     Ok(())
 }
 
-async fn fetch_series(
-    client: &reqwest::Client,
-    url: &str,
-) -> Result<Vec<WbObservation>> {
+async fn fetch_series(client: &reqwest::Client, url: &str) -> Result<Vec<WbObservation>> {
     let resp = client
         .get(url)
         .header("User-Agent", "NisabaEngine/0.1")
@@ -108,8 +108,8 @@ async fn fetch_series(
     if arr.len() < 2 {
         return Ok(vec![]);
     }
-    let observations: Vec<WbObservation> = serde_json::from_value(arr[1].clone())
-        .unwrap_or_default();
+    let observations: Vec<WbObservation> =
+        serde_json::from_value(arr[1].clone()).unwrap_or_default();
     Ok(observations)
 }
 

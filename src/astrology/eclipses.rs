@@ -14,8 +14,8 @@
 //! Eclipse data is loaded from the `eclipses` table (seeded by migration
 //! 0041 with NASA Five-Millennium Catalog entries 2025-2028).
 
-use chrono::NaiveDate;
 use super::ephemeris::{Planet, PlanetSnapshot};
+use chrono::NaiveDate;
 
 const ECLIPSE_ORB: f64 = 6.0;
 /// Score contribution per activation. Solar = identity-driving, larger
@@ -25,12 +25,12 @@ const LUNAR_STRENGTH: f32 = -6.0;
 
 #[derive(Debug, Clone)]
 pub struct Eclipse {
-    pub date:         NaiveDate,
+    pub date: NaiveDate,
     pub eclipse_type: String,
-    pub longitude:    f64,
-    pub magnitude:    Option<f64>,
+    pub longitude: f64,
+    pub magnitude: Option<f64>,
     pub saros_series: Option<i32>,
-    pub notes:        Option<String>,
+    pub notes: Option<String>,
 }
 
 /// Hardcoded eclipse catalog (NASA Five-Millennium Catalog 2025-2028).
@@ -38,45 +38,120 @@ pub struct Eclipse {
 /// requiring a DB round-trip. Update both when adding entries.
 pub fn upcoming_eclipses() -> Vec<Eclipse> {
     let entries: &[(&str, &str, f64, f64, i32, &str)] = &[
-        ("2025-03-14", "lunar_total",     173.95, 1.180, 123, "Worm/Pi Day blood moon"),
-        ("2025-03-29", "solar_partial",     8.87, 0.938, 149, "Atlantic + N. Europe"),
-        ("2025-09-07", "lunar_total",     165.04, 1.367, 128, "Asia + Africa"),
-        ("2025-09-21", "solar_partial",   178.85, 0.855, 154, "S. Pacific + Antarctica"),
-        ("2026-02-17", "solar_annular",   328.72, 0.963, 121, "Antarctica"),
-        ("2026-03-03", "lunar_total",     142.65, 1.151, 133, "Pacific"),
-        ("2026-08-12", "solar_total",     140.05, 1.039, 126, "Greenland/Iceland/Spain"),
-        ("2026-08-28", "lunar_partial",   335.20, 0.930, 138, "Americas"),
-        ("2027-02-06", "solar_annular",   317.18, 0.928, 131, "S. America/Africa"),
+        (
+            "2025-03-14",
+            "lunar_total",
+            173.95,
+            1.180,
+            123,
+            "Worm/Pi Day blood moon",
+        ),
+        (
+            "2025-03-29",
+            "solar_partial",
+            8.87,
+            0.938,
+            149,
+            "Atlantic + N. Europe",
+        ),
+        (
+            "2025-09-07",
+            "lunar_total",
+            165.04,
+            1.367,
+            128,
+            "Asia + Africa",
+        ),
+        (
+            "2025-09-21",
+            "solar_partial",
+            178.85,
+            0.855,
+            154,
+            "S. Pacific + Antarctica",
+        ),
+        (
+            "2026-02-17",
+            "solar_annular",
+            328.72,
+            0.963,
+            121,
+            "Antarctica",
+        ),
+        ("2026-03-03", "lunar_total", 142.65, 1.151, 133, "Pacific"),
+        (
+            "2026-08-12",
+            "solar_total",
+            140.05,
+            1.039,
+            126,
+            "Greenland/Iceland/Spain",
+        ),
+        (
+            "2026-08-28",
+            "lunar_partial",
+            335.20,
+            0.930,
+            138,
+            "Americas",
+        ),
+        (
+            "2027-02-06",
+            "solar_annular",
+            317.18,
+            0.928,
+            131,
+            "S. America/Africa",
+        ),
         ("2027-02-21", "lunar_penumbral", 332.48, 0.927, 143, ""),
         ("2027-07-18", "lunar_penumbral", 295.62, 0.038, 110, ""),
-        ("2027-08-02", "solar_total",     129.87, 1.079, 136, "Spain/Egypt path"),
+        (
+            "2027-08-02",
+            "solar_total",
+            129.87,
+            1.079,
+            136,
+            "Spain/Egypt path",
+        ),
         ("2027-08-17", "lunar_penumbral", 324.87, 0.140, 148, ""),
-        ("2028-01-12", "solar_annular",   291.58, 0.920, 141, "N. America"),
-        ("2028-01-26", "lunar_total",     126.10, 1.082, 153, ""),
-        ("2028-07-22", "solar_total",     119.62, 1.056, 146, "Australia"),
-        ("2028-08-06", "lunar_partial",   314.19, 0.392, 158, ""),
+        (
+            "2028-01-12",
+            "solar_annular",
+            291.58,
+            0.920,
+            141,
+            "N. America",
+        ),
+        ("2028-01-26", "lunar_total", 126.10, 1.082, 153, ""),
+        ("2028-07-22", "solar_total", 119.62, 1.056, 146, "Australia"),
+        ("2028-08-06", "lunar_partial", 314.19, 0.392, 158, ""),
     ];
-    entries.iter().map(|(d, ty, lon, mag, saros, notes)| {
-        Eclipse {
+    entries
+        .iter()
+        .map(|(d, ty, lon, mag, saros, notes)| Eclipse {
             date: NaiveDate::parse_from_str(d, "%Y-%m-%d").unwrap(),
             eclipse_type: ty.to_string(),
             longitude: *lon,
             magnitude: Some(*mag),
             saros_series: Some(*saros),
-            notes: if notes.is_empty() { None } else { Some(notes.to_string()) },
-        }
-    }).collect()
+            notes: if notes.is_empty() {
+                None
+            } else {
+                Some(notes.to_string())
+            },
+        })
+        .collect()
 }
 
 #[derive(Debug, Clone)]
 pub struct EclipseActivation {
-    pub eclipse_date:  NaiveDate,
-    pub eclipse_type:  String,
-    pub natal_planet:  Planet,
-    pub orb:           f64,
-    pub strength:      f32,
-    pub saros_series:  Option<i32>,
-    pub days_until:    i64, // negative if past
+    pub eclipse_date: NaiveDate,
+    pub eclipse_type: String,
+    pub natal_planet: Planet,
+    pub orb: f64,
+    pub strength: f32,
+    pub saros_series: Option<i32>,
+    pub days_until: i64, // negative if past
 }
 
 /// Detect activations: natal planets within 6° of any upcoming eclipse
@@ -91,15 +166,25 @@ pub fn detect_activations(
     for eclipse in eclipses {
         let days_until = (eclipse.date - score_date).num_days();
         // Window: next 12 months OR past 6 months ("echo" fade)
-        if days_until > 365 || days_until < -180 { continue; }
+        if days_until > 365 || days_until < -180 {
+            continue;
+        }
 
         let is_solar = eclipse.eclipse_type.starts_with("solar");
-        let base = if is_solar { SOLAR_STRENGTH } else { LUNAR_STRENGTH };
+        let base = if is_solar {
+            SOLAR_STRENGTH
+        } else {
+            LUNAR_STRENGTH
+        };
 
         for natal in natal_positions {
             let mut diff = (eclipse.longitude - natal.longitude).abs() % 360.0;
-            if diff > 180.0 { diff = 360.0 - diff; }
-            if diff > ECLIPSE_ORB { continue; }
+            if diff > 180.0 {
+                diff = 360.0 - diff;
+            }
+            if diff > ECLIPSE_ORB {
+                continue;
+            }
 
             // Tightness scaling: 0° orb full strength, 6° orb 30%
             let tightness = 1.0 - (diff / ECLIPSE_ORB) * 0.7;
@@ -114,12 +199,12 @@ pub fn detect_activations(
             };
 
             out.push(EclipseActivation {
-                eclipse_date:  eclipse.date,
-                eclipse_type:  eclipse.eclipse_type.clone(),
-                natal_planet:  natal.planet,
-                orb:           diff,
-                strength:      base * tightness as f32 * time_factor,
-                saros_series:  eclipse.saros_series,
+                eclipse_date: eclipse.date,
+                eclipse_type: eclipse.eclipse_type.clone(),
+                natal_planet: natal.planet,
+                orb: diff,
+                strength: base * tightness as f32 * time_factor,
+                saros_series: eclipse.saros_series,
                 days_until,
             });
         }
@@ -132,17 +217,20 @@ pub fn activation_score_total(activations: &[EclipseActivation]) -> f32 {
 }
 
 pub fn activations_to_json(activations: &[EclipseActivation]) -> serde_json::Value {
-    let arr: Vec<serde_json::Value> = activations.iter().map(|a| {
-        serde_json::json!({
-            "eclipse_date":  a.eclipse_date.to_string(),
-            "eclipse_type":  a.eclipse_type,
-            "natal_planet":  a.natal_planet.name(),
-            "orb":           (a.orb * 100.0).round() / 100.0,
-            "strength":      (a.strength * 10.0).round() / 10.0,
-            "saros_series":  a.saros_series,
-            "days_until":    a.days_until,
+    let arr: Vec<serde_json::Value> = activations
+        .iter()
+        .map(|a| {
+            serde_json::json!({
+                "eclipse_date":  a.eclipse_date.to_string(),
+                "eclipse_type":  a.eclipse_type,
+                "natal_planet":  a.natal_planet.name(),
+                "orb":           (a.orb * 100.0).round() / 100.0,
+                "strength":      (a.strength * 10.0).round() / 10.0,
+                "saros_series":  a.saros_series,
+                "days_until":    a.days_until,
+            })
         })
-    }).collect();
+        .collect();
     serde_json::Value::Array(arr)
 }
 
@@ -153,7 +241,11 @@ mod tests {
     fn snap(planet: Planet, lon: f64) -> PlanetSnapshot {
         let (sign, degree) = super::super::ephemeris::longitude_to_sign(lon);
         PlanetSnapshot {
-            planet, longitude: lon, sign, degree, retrograde: false,
+            planet,
+            longitude: lon,
+            sign,
+            degree,
+            retrograde: false,
             declination: super::super::ephemeris::ecliptic_to_declination(lon, 0.0),
         }
     }
@@ -176,7 +268,10 @@ mod tests {
         let score_date = NaiveDate::from_ymd_opt(2026, 5, 1).unwrap();
         let acts = detect_activations(&eclipses, &natal, score_date);
         assert_eq!(acts.len(), 1);
-        assert!(acts[0].strength < 0.0, "Expected negative strength for solar eclipse");
+        assert!(
+            acts[0].strength < 0.0,
+            "Expected negative strength for solar eclipse"
+        );
     }
 
     #[test]

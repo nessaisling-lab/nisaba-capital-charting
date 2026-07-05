@@ -49,43 +49,61 @@ impl NotificationVariant {
     fn default_ttl(self) -> Option<Duration> {
         match self {
             Self::Sparkly => None, // caller sets TTL or holds open
-            Self::Alert   => Some(Duration::from_secs(8)),
+            Self::Alert => Some(Duration::from_secs(8)),
             Self::Transit => Some(Duration::from_secs(12)),
-            Self::Error   => Some(Duration::from_secs(15)),
+            Self::Error => Some(Duration::from_secs(15)),
             Self::Success => Some(Duration::from_secs(4)),
-            Self::Info    => Some(Duration::from_secs(8)),
+            Self::Info => Some(Duration::from_secs(8)),
         }
     }
 }
 
 #[derive(Debug, Clone)]
 pub struct Notification {
-    pub id:         u64,
-    pub variant:    NotificationVariant,
+    pub id: u64,
+    pub variant: NotificationVariant,
     /// Display text (rendered after the icon).
-    pub text:       String,
+    pub text: String,
     /// Optional emphasized prefix (rendered bold, e.g. ticker symbol).
-    pub emphasis:   Option<String>,
+    pub emphasis: Option<String>,
     #[allow(dead_code)] // surfaced in v12.2 drawer
     pub created_at: Instant,
     /// Absolute expiry instant. `None` = sticky (won't auto-dismiss).
     pub expires_at: Option<Instant>,
     /// Optional message dispatched on pill click.
-    pub on_click:   Option<Message>,
+    pub on_click: Option<Message>,
 }
 
 impl Notification {
     pub fn new(id: u64, variant: NotificationVariant, text: impl Into<String>) -> Self {
         let now = Instant::now();
         let expires_at = variant.default_ttl().map(|d| now + d);
-        Self { id, variant, text: text.into(), emphasis: None, created_at: now, expires_at, on_click: None }
+        Self {
+            id,
+            variant,
+            text: text.into(),
+            emphasis: None,
+            created_at: now,
+            expires_at,
+            on_click: None,
+        }
     }
-    pub fn with_emphasis(mut self, e: impl Into<String>) -> Self { self.emphasis = Some(e.into()); self }
-    pub fn with_click(mut self, msg: Message) -> Self { self.on_click = Some(msg); self }
-    pub fn sticky(mut self) -> Self { self.expires_at = None; self }
+    pub fn with_emphasis(mut self, e: impl Into<String>) -> Self {
+        self.emphasis = Some(e.into());
+        self
+    }
+    pub fn with_click(mut self, msg: Message) -> Self {
+        self.on_click = Some(msg);
+        self
+    }
+    pub fn sticky(mut self) -> Self {
+        self.expires_at = None;
+        self
+    }
     #[allow(dead_code)]
     pub fn with_ttl(mut self, ttl: Duration) -> Self {
-        self.expires_at = Some(self.created_at + ttl); self
+        self.expires_at = Some(self.created_at + ttl);
+        self
     }
     pub fn is_expired(&self, now: Instant) -> bool {
         self.expires_at.map(|t| now >= t).unwrap_or(false)
@@ -102,32 +120,56 @@ pub fn render_pill<'a>(n: &Notification, shader_time: f32) -> Element<'a, Messag
         NotificationVariant::Sparkly => {
             let phase = (shader_time * 3.4).sin().abs();
             let alpha = 0.55 + 0.45 * phase;
-            (icons::STAR, Color { a: alpha, ..p.gold }, Color { a: 0.80, ..p.gold })
+            (
+                icons::STAR,
+                Color { a: alpha, ..p.gold },
+                Color { a: 0.80, ..p.gold },
+            )
         }
         NotificationVariant::Alert => {
             let phase = (shader_time * 2.6).sin().abs();
             let alpha = 0.65 + 0.35 * phase;
-            (icons::STAR, Color { a: alpha, ..p.gold }, Color { a: 0.55, ..p.gold })
+            (
+                icons::STAR,
+                Color { a: alpha, ..p.gold },
+                Color { a: 0.55, ..p.gold },
+            )
         }
-        NotificationVariant::Transit => {
-            (icons::MOON_STARS, p.gold, Color { a: 0.55, ..p.gold })
-        }
+        NotificationVariant::Transit => (icons::MOON_STARS, p.gold, Color { a: 0.55, ..p.gold }),
         NotificationVariant::Error => {
-            let bad = Color { r: 0.76, g: 0.35, b: 0.24, a: 1.0 };
+            let bad = Color {
+                r: 0.76,
+                g: 0.35,
+                b: 0.24,
+                a: 1.0,
+            };
             (icons::EXCLAMATION_TRI, bad, Color { a: 0.7, ..bad })
         }
         NotificationVariant::Success => {
-            let good = Color { r: 0.43, g: 0.66, b: 0.42, a: 1.0 };
+            let good = Color {
+                r: 0.43,
+                g: 0.66,
+                b: 0.42,
+                a: 1.0,
+            };
             (icons::CHECK, good, Color { a: 0.7, ..good })
         }
-        NotificationVariant::Info => {
-            (icons::INFO_CIRCLE, p.gold, Color { a: 0.45, ..p.gold })
-        }
+        NotificationVariant::Info => (icons::INFO_CIRCLE, p.gold, Color { a: 0.45, ..p.gold }),
     };
 
     // ── label assembly: optional emphasis + text ─────────────────
-    let label_color = Color { r: 0.95, g: 0.90, b: 0.80, a: 1.0 };
-    let label_emph_color = Color { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
+    let label_color = Color {
+        r: 0.95,
+        g: 0.90,
+        b: 0.80,
+        a: 1.0,
+    };
+    let label_emph_color = Color {
+        r: 1.0,
+        g: 1.0,
+        b: 1.0,
+        a: 1.0,
+    };
 
     let mut label_row = row![].spacing(4).align_y(Alignment::Center);
     if let Some(e) = &n.emphasis {
@@ -173,9 +215,12 @@ pub fn render_pill<'a>(n: &Notification, shader_time: f32) -> Element<'a, Messag
             _ => 0.92,
         };
         button::Style {
-            background: Some(iced::Background::Color(
-                Color { r: 0.12, g: 0.10, b: 0.08, a: bg_alpha },
-            )),
+            background: Some(iced::Background::Color(Color {
+                r: 0.12,
+                g: 0.10,
+                b: 0.08,
+                a: bg_alpha,
+            })),
             text_color: Color::TRANSPARENT,
             border: iced::Border {
                 color: border_color,
@@ -183,7 +228,10 @@ pub fn render_pill<'a>(n: &Notification, shader_time: f32) -> Element<'a, Messag
                 radius: 12.0.into(),
             },
             shadow: iced::Shadow {
-                color: Color { a: 0.30, ..Color::BLACK },
+                color: Color {
+                    a: 0.30,
+                    ..Color::BLACK
+                },
                 offset: iced::Vector::new(0.0, 1.5),
                 blur_radius: 6.0,
             },
@@ -223,11 +271,17 @@ pub fn render_pill_stack<'a>(
 /// v12.2.4 — Format relative time-ago string ("just now", "5m", "2h", "1d ago").
 fn time_ago(created: Instant) -> String {
     let secs = created.elapsed().as_secs();
-    if secs < 30 { "just now".into() }
-    else if secs < 60 { format!("{secs}s ago") }
-    else if secs < 3600 { format!("{}m ago", secs / 60) }
-    else if secs < 86400 { format!("{}h ago", secs / 3600) }
-    else { format!("{}d ago", secs / 86400) }
+    if secs < 30 {
+        "just now".into()
+    } else if secs < 60 {
+        format!("{secs}s ago")
+    } else if secs < 3600 {
+        format!("{}m ago", secs / 60)
+    } else if secs < 86400 {
+        format!("{}h ago", secs / 3600)
+    } else {
+        format!("{}d ago", secs / 86400)
+    }
 }
 
 /// v12.2.4 — Notification drawer. Overlays via `stack!` in the main view
@@ -235,9 +289,7 @@ fn time_ago(created: Instant) -> String {
 /// from `notification_history` newest-first. Each row is click-to-dismiss
 /// (or click-to-route if the pill carried an on_click). Footer "Clear All"
 /// wipes both active deque + history.
-pub fn render_drawer<'a>(
-    history: &[Notification],
-) -> Element<'a, Message> {
+pub fn render_drawer<'a>(history: &[Notification]) -> Element<'a, Message> {
     let p = theme::palette();
 
     let header = row![
@@ -247,7 +299,12 @@ pub fn render_drawer<'a>(
             .color(p.gold),
         text("Recent notifications")
             .size(theme::text_xs())
-            .color(Color { r: 0.95, g: 0.90, b: 0.80, a: 1.0 })
+            .color(Color {
+                r: 0.95,
+                g: 0.90,
+                b: 0.80,
+                a: 1.0
+            })
             .font(crate::font::BODY_BOLD),
         Space::new().width(Length::Fill),
         button(
@@ -264,9 +321,15 @@ pub fn render_drawer<'a>(
                 _ => 0.0,
             };
             button::Style {
-                background: Some(iced::Background::Color(Color { a: bg_alpha, ..p.gold })),
+                background: Some(iced::Background::Color(Color {
+                    a: bg_alpha,
+                    ..p.gold
+                })),
                 text_color: Color::TRANSPARENT,
-                border: iced::Border { radius: 4.0.into(), ..Default::default() },
+                border: iced::Border {
+                    radius: 4.0.into(),
+                    ..Default::default()
+                },
                 ..button::Style::default()
             }
         }),
@@ -274,7 +337,12 @@ pub fn render_drawer<'a>(
             text(icons::X_LG.to_string())
                 .font(icons::PHOSPHOR_BOLD)
                 .size(11.0)
-                .color(Color { a: 0.7, r: 0.95, g: 0.90, b: 0.80 }),
+                .color(Color {
+                    a: 0.7,
+                    r: 0.95,
+                    g: 0.90,
+                    b: 0.80
+                }),
         )
         .padding([2, 6])
         .on_press(Message::ToggleNotificationDrawer)
@@ -284,9 +352,17 @@ pub fn render_drawer<'a>(
                 _ => 0.0,
             };
             button::Style {
-                background: Some(iced::Background::Color(Color { r: 1.0, g: 1.0, b: 1.0, a: bg_alpha })),
+                background: Some(iced::Background::Color(Color {
+                    r: 1.0,
+                    g: 1.0,
+                    b: 1.0,
+                    a: bg_alpha,
+                })),
                 text_color: Color::TRANSPARENT,
-                border: iced::Border { radius: 4.0.into(), ..Default::default() },
+                border: iced::Border {
+                    radius: 4.0.into(),
+                    ..Default::default()
+                },
                 ..button::Style::default()
             }
         }),
@@ -298,7 +374,12 @@ pub fn render_drawer<'a>(
         container(
             text("No notifications yet")
                 .size(theme::text_xs())
-                .color(Color { a: 0.55, r: 0.95, g: 0.90, b: 0.80 }),
+                .color(Color {
+                    a: 0.55,
+                    r: 0.95,
+                    g: 0.90,
+                    b: 0.80,
+                }),
         )
         .padding(20)
         .center_x(Length::Fill)
@@ -312,27 +393,28 @@ pub fn render_drawer<'a>(
         scrollable(col).height(Length::Fixed(280.0)).into()
     };
 
-    let drawer_inner = column![
-        header,
-        iced::widget::rule::horizontal(1),
-        body,
-    ]
-    .spacing(4);
+    let drawer_inner = column![header, iced::widget::rule::horizontal(1), body,].spacing(4);
 
     container(drawer_inner)
         .width(Length::Fixed(360.0))
         .padding(8)
         .style(move |_t: &iced::Theme| container::Style {
-            background: Some(iced::Background::Color(
-                Color { r: 0.10, g: 0.08, b: 0.06, a: 0.97 },
-            )),
+            background: Some(iced::Background::Color(Color {
+                r: 0.10,
+                g: 0.08,
+                b: 0.06,
+                a: 0.97,
+            })),
             border: iced::Border {
                 color: Color { a: 0.55, ..p.gold },
                 width: 1.0,
                 radius: 8.0.into(),
             },
             shadow: iced::Shadow {
-                color: Color { a: 0.45, ..Color::BLACK },
+                color: Color {
+                    a: 0.45,
+                    ..Color::BLACK
+                },
                 offset: iced::Vector::new(0.0, 4.0),
                 blur_radius: 14.0,
             },
@@ -344,9 +426,27 @@ pub fn render_drawer<'a>(
 fn render_drawer_row<'a>(n: &Notification) -> Element<'a, Message> {
     let p = theme::palette();
     let (icon_char, icon_color) = match n.variant {
-        NotificationVariant::Sparkly | NotificationVariant::Alert | NotificationVariant::Transit => (icons::STAR, p.gold),
-        NotificationVariant::Error => (icons::EXCLAMATION_TRI, Color { r: 0.76, g: 0.35, b: 0.24, a: 1.0 }),
-        NotificationVariant::Success => (icons::CHECK, Color { r: 0.43, g: 0.66, b: 0.42, a: 1.0 }),
+        NotificationVariant::Sparkly
+        | NotificationVariant::Alert
+        | NotificationVariant::Transit => (icons::STAR, p.gold),
+        NotificationVariant::Error => (
+            icons::EXCLAMATION_TRI,
+            Color {
+                r: 0.76,
+                g: 0.35,
+                b: 0.24,
+                a: 1.0,
+            },
+        ),
+        NotificationVariant::Success => (
+            icons::CHECK,
+            Color {
+                r: 0.43,
+                g: 0.66,
+                b: 0.42,
+                a: 1.0,
+            },
+        ),
         NotificationVariant::Info => (icons::INFO_CIRCLE, p.gold),
     };
     let icon_el = text(icon_char.to_string())
@@ -361,32 +461,40 @@ fn render_drawer_row<'a>(n: &Notification) -> Element<'a, Message> {
             text(e.clone())
                 .font(crate::font::BODY_BOLD)
                 .size(theme::text_xs())
-                .color(Color { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }),
+                .color(Color {
+                    r: 1.0,
+                    g: 1.0,
+                    b: 1.0,
+                    a: 1.0,
+                }),
         );
     }
-    top_row = top_row.push(
-        text(n.text.clone())
-            .size(theme::text_xs())
-            .color(Color { r: 0.95, g: 0.90, b: 0.80, a: 1.0 }),
-    );
+    top_row = top_row.push(text(n.text.clone()).size(theme::text_xs()).color(Color {
+        r: 0.95,
+        g: 0.90,
+        b: 0.80,
+        a: 1.0,
+    }));
     text_col = text_col.push(top_row);
-    text_col = text_col.push(
-        text(time_ago(n.created_at))
-            .size(9.0)
-            .color(Color { r: 0.66, g: 0.60, b: 0.47, a: 1.0 }),
-    );
+    text_col = text_col.push(text(time_ago(n.created_at)).size(9.0).color(Color {
+        r: 0.66,
+        g: 0.60,
+        b: 0.47,
+        a: 1.0,
+    }));
 
-    let body = row![icon_el, text_col]
-        .spacing(8)
-        .align_y(Alignment::Start);
+    let body = row![icon_el, text_col].spacing(8).align_y(Alignment::Start);
 
     container(body)
         .padding([6, 10])
         .width(Length::Fill)
         .style(|_t: &iced::Theme| container::Style {
-            background: Some(iced::Background::Color(
-                Color { r: 0.13, g: 0.11, b: 0.09, a: 0.5 },
-            )),
+            background: Some(iced::Background::Color(Color {
+                r: 0.13,
+                g: 0.11,
+                b: 0.09,
+                a: 0.5,
+            })),
             border: iced::Border {
                 radius: 4.0.into(),
                 ..Default::default()

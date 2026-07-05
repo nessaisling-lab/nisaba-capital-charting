@@ -59,23 +59,23 @@ pub struct NewsArticle {
 /// One row from rss_articles (RSS/Atom feed aggregation)
 #[derive(Debug, Clone, FromRow)]
 pub struct RssArticle {
-    pub feed_source:  String,
-    pub category:     String,
-    pub headline:     String,
-    pub summary:      Option<String>,
-    pub link:         String,
+    pub feed_source: String,
+    pub category: String,
+    pub headline: String,
+    pub summary: Option<String>,
+    pub link: String,
     pub published_at: chrono::DateTime<chrono::Utc>,
 }
 
 /// One row from polymarket_markets (prediction market probabilities)
 #[derive(Debug, Clone, FromRow)]
 pub struct PolymarketMarket {
-    pub question:    String,
-    pub category:    Option<String>,
+    pub question: String,
+    pub category: Option<String>,
     pub outcome_yes: Option<rust_decimal::Decimal>,
-    pub outcome_no:  Option<rust_decimal::Decimal>,
-    pub volume:      Option<rust_decimal::Decimal>,
-    pub active:      bool,
+    pub outcome_no: Option<rust_decimal::Decimal>,
+    pub volume: Option<rust_decimal::Decimal>,
+    pub active: bool,
 }
 
 /// One row from earnings_dates (Finnhub earnings calendar)
@@ -103,43 +103,43 @@ pub struct AnalystRating {
 /// One row from astro_scores
 #[derive(Debug, Clone, FromRow)]
 pub struct AstroScore {
-    pub ticker:          String,
-    pub score_date:      NaiveDate,
-    pub astro_score:     Option<f64>,
-    pub astro_label:     Option<String>,
-    pub moon_phase:      Option<String>,
-    pub moon_phase_deg:  Option<f64>,
-    pub mercury_rx:      Option<bool>,
+    pub ticker: String,
+    pub score_date: NaiveDate,
+    pub astro_score: Option<f64>,
+    pub astro_label: Option<String>,
+    pub moon_phase: Option<String>,
+    pub moon_phase_deg: Option<f64>,
+    pub mercury_rx: Option<bool>,
     // active_aspects decoded separately from JSONB
 }
 
 /// One row from natal_positions
 #[derive(Debug, Clone, FromRow)]
 pub struct NatalPosition {
-    pub ticker:     String,
-    pub planet:     String,
-    pub longitude:  f64,
-    pub sign:       String,
-    pub degree:     f64,
+    pub ticker: String,
+    pub planet: String,
+    pub longitude: f64,
+    pub sign: String,
+    pub degree: f64,
     pub retrograde: bool,
 }
 
 /// One row from natal_angles (Ascendant + Midheaven per ticker)
 #[derive(Debug, Clone, FromRow)]
 pub struct NatalAngles {
-    pub ticker:    String,
+    pub ticker: String,
     pub ascendant: f64,
-    pub mc:        f64,
+    pub mc: f64,
 }
 
 /// One row from daily_transits
 #[derive(Debug, Clone, FromRow)]
 pub struct DailyTransit {
-    pub fetch_date:  NaiveDate,
-    pub planet:      String,
-    pub longitude:   f64,
-    pub sign:        String,
-    pub retrograde:  bool,
+    pub fetch_date: NaiveDate,
+    pub planet: String,
+    pub longitude: f64,
+    pub sign: String,
+    pub retrograde: bool,
 }
 
 /// One row from sentiment_scores (Alpha Vantage NEWS_SENTIMENT)
@@ -154,43 +154,43 @@ pub struct SentimentScore {
 /// One row from macro_indicators (FRED economic data)
 #[derive(Debug, Clone, FromRow)]
 pub struct MacroIndicator {
-    pub series_id:   String,
+    pub series_id: String,
     pub series_name: String,
-    pub obs_date:    NaiveDate,
-    pub value:       Option<rust_decimal::Decimal>,
+    pub obs_date: NaiveDate,
+    pub value: Option<rust_decimal::Decimal>,
 }
 
 /// One row from rss_tone_scores (keyword sentiment from RSS feeds)
 #[derive(Debug, Clone, FromRow)]
 pub struct RssToneScore {
-    pub ticker:        String,
-    pub score_date:    NaiveDate,
-    pub tone_score:    Option<rust_decimal::Decimal>,
-    pub tone_label:    Option<String>,
+    pub ticker: String,
+    pub score_date: NaiveDate,
+    pub tone_score: Option<rust_decimal::Decimal>,
+    pub tone_label: Option<String>,
     pub article_count: Option<i32>,
 }
 
 /// One row from short_interest (Nasdaq Data Link FINRA short interest)
 #[derive(Debug, Clone, FromRow)]
 pub struct ShortInterest {
-    pub ticker:          String,
+    pub ticker: String,
     pub settlement_date: NaiveDate,
-    pub short_volume:    Option<i64>,
-    pub total_volume:    Option<i64>,
-    pub short_pct:       Option<rust_decimal::Decimal>,
+    pub short_volume: Option<i64>,
+    pub total_volume: Option<i64>,
+    pub short_pct: Option<rust_decimal::Decimal>,
 }
 
 /// One row from options_flow (Polygon.io put/call ratio)
 #[derive(Debug, Clone, FromRow)]
 pub struct OptionsFlow {
-    pub ticker:          String,
-    pub snapshot_date:   NaiveDate,
-    pub call_volume:     Option<i64>,
-    pub put_volume:      Option<i64>,
-    pub put_call_ratio:  Option<rust_decimal::Decimal>,
-    pub call_oi:         Option<i64>,
-    pub put_oi:          Option<i64>,
-    pub pc_oi_ratio:     Option<rust_decimal::Decimal>,
+    pub ticker: String,
+    pub snapshot_date: NaiveDate,
+    pub call_volume: Option<i64>,
+    pub put_volume: Option<i64>,
+    pub put_call_ratio: Option<rust_decimal::Decimal>,
+    pub call_oi: Option<i64>,
+    pub put_oi: Option<i64>,
+    pub pc_oi_ratio: Option<rust_decimal::Decimal>,
 }
 
 /// Alpha Vantage TIME_SERIES_DAILY response shape
@@ -217,11 +217,11 @@ pub struct OhlcvEntry {
 /// One row from lagrange_history
 #[derive(Debug, Clone, FromRow)]
 pub struct LagrangeHistory {
-    pub ticker:      String,
-    pub score_date:  chrono::NaiveDate,
-    pub score:       f32,
-    pub label:       String,
-    pub fin_score:   Option<f32>,
+    pub ticker: String,
+    pub score_date: chrono::NaiveDate,
+    pub score: f32,
+    pub label: String,
+    pub fin_score: Option<f32>,
     pub astro_score: Option<f32>,
     pub macro_score: Option<f32>,
     pub short_score: Option<f32>,
@@ -232,82 +232,82 @@ pub struct LagrangeHistory {
 /// SQLx maps DATE → NaiveDate, BOOLEAN → bool automatically.
 #[derive(Debug, Clone, FromRow)]
 pub struct LagrangeAlert {
-    pub id:         i32,
-    pub ticker:     String,
+    pub id: i32,
+    pub ticker: String,
     pub alert_date: NaiveDate,
-    pub score:      f32,
-    pub label:      String,
+    pub score: f32,
+    pub label: String,
     pub prev_label: Option<String>,
     pub alert_type: String,
-    pub is_read:    bool,
+    pub is_read: bool,
 }
 
 /// One row from fundamental_metrics (FMP key-metrics + ratios)
 #[derive(Debug, Clone, FromRow)]
 pub struct FundamentalMetric {
-    pub ticker:            String,
-    pub fetch_date:        NaiveDate,
-    pub market_cap:        Option<i64>,
-    pub pe_ratio:          Option<f64>,
-    pub pb_ratio:          Option<f64>,
-    pub ps_ratio:          Option<f64>,
-    pub ev_ebitda:         Option<f64>,
-    pub peg_ratio:         Option<f64>,
-    pub price_to_fcf:      Option<f64>,
-    pub roe:               Option<f64>,
-    pub roa:               Option<f64>,
-    pub net_margin:        Option<f64>,
-    pub operating_margin:  Option<f64>,
-    pub debt_equity:       Option<f64>,
-    pub current_ratio:     Option<f64>,
-    pub fcf:               Option<i64>,
-    pub operating_cf:      Option<i64>,
-    pub revenue:           Option<i64>,
-    pub net_income:        Option<i64>,
-    pub eps:               Option<f64>,
-    pub dividend_yield:    Option<f64>,
+    pub ticker: String,
+    pub fetch_date: NaiveDate,
+    pub market_cap: Option<i64>,
+    pub pe_ratio: Option<f64>,
+    pub pb_ratio: Option<f64>,
+    pub ps_ratio: Option<f64>,
+    pub ev_ebitda: Option<f64>,
+    pub peg_ratio: Option<f64>,
+    pub price_to_fcf: Option<f64>,
+    pub roe: Option<f64>,
+    pub roa: Option<f64>,
+    pub net_margin: Option<f64>,
+    pub operating_margin: Option<f64>,
+    pub debt_equity: Option<f64>,
+    pub current_ratio: Option<f64>,
+    pub fcf: Option<i64>,
+    pub operating_cf: Option<i64>,
+    pub revenue: Option<i64>,
+    pub net_income: Option<i64>,
+    pub eps: Option<f64>,
+    pub dividend_yield: Option<f64>,
     pub shares_outstanding: Option<i64>,
 }
 
 /// One row from portfolio_positions
 #[derive(Debug, Clone, FromRow)]
 pub struct PortfolioPosition {
-    pub ticker:   String,
-    pub shares:   f32,
+    pub ticker: String,
+    pub shares: f32,
     pub avg_cost: f32,
-    pub notes:    Option<String>,
+    pub notes: Option<String>,
 }
 
 /// Paper trading account state
 #[derive(Debug, Clone, FromRow)]
 pub struct PaperAccount {
-    pub id:              i32,
+    pub id: i32,
     pub initial_capital: rust_decimal::Decimal,
-    pub cash_balance:    rust_decimal::Decimal,
-    pub last_sim_date:   Option<NaiveDate>,
-    pub created_at:      chrono::DateTime<chrono::Utc>,
+    pub cash_balance: rust_decimal::Decimal,
+    pub last_sim_date: Option<NaiveDate>,
+    pub created_at: chrono::DateTime<chrono::Utc>,
 }
 
 /// One open position in the paper portfolio
 #[derive(Debug, Clone, FromRow)]
 pub struct PaperPosition {
-    pub id:          i32,
-    pub ticker:      String,
-    pub shares:      rust_decimal::Decimal,
+    pub id: i32,
+    pub ticker: String,
+    pub shares: rust_decimal::Decimal,
     pub entry_price: rust_decimal::Decimal,
-    pub entry_date:  NaiveDate,
+    pub entry_date: NaiveDate,
     pub entry_score: Option<f32>,
 }
 
 /// One simulated trade in the paper trade log
 #[derive(Debug, Clone, FromRow)]
 pub struct PaperTrade {
-    pub id:         i32,
-    pub ticker:     String,
-    pub action:     String,
-    pub shares:     rust_decimal::Decimal,
-    pub price:      rust_decimal::Decimal,
-    pub score:      Option<f32>,
+    pub id: i32,
+    pub ticker: String,
+    pub action: String,
+    pub shares: rust_decimal::Decimal,
+    pub price: rust_decimal::Decimal,
+    pub score: Option<f32>,
     pub trade_date: NaiveDate,
     pub created_at: chrono::DateTime<chrono::Utc>,
 }
@@ -315,13 +315,13 @@ pub struct PaperTrade {
 /// One row from gdelt_events (geopolitical events)
 #[derive(Debug, Clone, FromRow)]
 pub struct GdeltEvent {
-    pub id:             i32,
-    pub url:            String,
-    pub title:          String,
+    pub id: i32,
+    pub url: String,
+    pub title: String,
     pub source_country: Option<String>,
-    pub tone:           Option<f32>,
-    pub themes:         Option<Vec<String>>,
-    pub locations:      Option<Vec<String>>,
-    pub domain:         Option<String>,
-    pub published_at:   chrono::DateTime<chrono::Utc>,
+    pub tone: Option<f32>,
+    pub themes: Option<Vec<String>>,
+    pub locations: Option<Vec<String>>,
+    pub domain: Option<String>,
+    pub published_at: chrono::DateTime<chrono::Utc>,
 }

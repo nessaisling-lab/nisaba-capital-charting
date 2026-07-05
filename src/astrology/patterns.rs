@@ -18,10 +18,10 @@ use super::ephemeris::{longitude_to_sign, Planet, PlanetSnapshot};
 /// order (apex first for Yod/T-Square, ring order for Grand Trine).
 #[derive(Debug, Clone)]
 pub struct AspectPattern {
-    pub kind:     PatternKind,
-    pub bodies:   Vec<Planet>,
+    pub kind: PatternKind,
+    pub bodies: Vec<Planet>,
     /// Mean orb across all defining aspects (lower = tighter = stronger).
-    pub avg_orb:  f64,
+    pub avg_orb: f64,
     /// Strength contribution to astro_score before normalization.
     pub strength: f32,
     /// True if at least one body is from the natal chart and at least one
@@ -43,25 +43,25 @@ pub enum PatternKind {
 impl PatternKind {
     pub fn name(self) -> &'static str {
         match self {
-            PatternKind::GrandTrine      => "Grand Trine",
-            PatternKind::TSquare         => "T-Square",
-            PatternKind::GrandCross      => "Grand Cross",
-            PatternKind::Yod             => "Yod",
-            PatternKind::Stellium        => "Stellium",
+            PatternKind::GrandTrine => "Grand Trine",
+            PatternKind::TSquare => "T-Square",
+            PatternKind::GrandCross => "Grand Cross",
+            PatternKind::Yod => "Yod",
+            PatternKind::Stellium => "Stellium",
             PatternKind::MysticRectangle => "Mystic Rectangle",
-            PatternKind::Kite            => "Kite",
+            PatternKind::Kite => "Kite",
         }
     }
 
     pub fn symbol(self) -> &'static str {
         match self {
-            PatternKind::GrandTrine      => "△",
-            PatternKind::TSquare         => "⊥",
-            PatternKind::GrandCross      => "✚",
-            PatternKind::Yod             => "Y",
-            PatternKind::Stellium        => "◉",
+            PatternKind::GrandTrine => "△",
+            PatternKind::TSquare => "⊥",
+            PatternKind::GrandCross => "✚",
+            PatternKind::Yod => "Y",
+            PatternKind::Stellium => "◉",
             PatternKind::MysticRectangle => "▭",
-            PatternKind::Kite            => "◆",
+            PatternKind::Kite => "◆",
         }
     }
 
@@ -69,13 +69,13 @@ impl PatternKind {
     /// Positive for harmonious patterns, negative for tension patterns.
     pub fn base_strength(self) -> f32 {
         match self {
-            PatternKind::GrandTrine      =>  15.0, // strong harmonious flow
-            PatternKind::TSquare         => -12.0, // tension demanding action
-            PatternKind::GrandCross      => -18.0, // major pivot, mostly stressful
-            PatternKind::Yod             =>  -8.0, // forced redirection
-            PatternKind::Stellium        =>   0.0, // sign-dependent (set per detection)
-            PatternKind::MysticRectangle =>  10.0, // productive tension
-            PatternKind::Kite            =>  18.0, // grand trine with channel
+            PatternKind::GrandTrine => 15.0,      // strong harmonious flow
+            PatternKind::TSquare => -12.0,        // tension demanding action
+            PatternKind::GrandCross => -18.0,     // major pivot, mostly stressful
+            PatternKind::Yod => -8.0,             // forced redirection
+            PatternKind::Stellium => 0.0,         // sign-dependent (set per detection)
+            PatternKind::MysticRectangle => 10.0, // productive tension
+            PatternKind::Kite => 18.0,            // grand trine with channel
         }
     }
 }
@@ -87,9 +87,9 @@ impl PatternKind {
 /// Combined position with origin tag (natal vs transit).
 #[derive(Debug, Clone)]
 struct TaggedPos {
-    planet:    Planet,
+    planet: Planet,
     longitude: f64,
-    is_natal:  bool,
+    is_natal: bool,
 }
 
 /// Detect all aspect patterns from a combined natal + transit position set.
@@ -99,12 +99,22 @@ pub fn detect_patterns(
 ) -> Vec<AspectPattern> {
     let mut combined: Vec<TaggedPos> = Vec::with_capacity(natal.len() + transits.len());
     for p in natal {
-        combined.push(TaggedPos { planet: p.planet, longitude: p.longitude, is_natal: true });
+        combined.push(TaggedPos {
+            planet: p.planet,
+            longitude: p.longitude,
+            is_natal: true,
+        });
     }
     for p in transits {
         // Skip Moon as a transit pattern member — moves too fast, creates noise
-        if p.planet == Planet::Moon { continue; }
-        combined.push(TaggedPos { planet: p.planet, longitude: p.longitude, is_natal: false });
+        if p.planet == Planet::Moon {
+            continue;
+        }
+        combined.push(TaggedPos {
+            planet: p.planet,
+            longitude: p.longitude,
+            is_natal: false,
+        });
     }
 
     let mut out = Vec::new();
@@ -124,7 +134,9 @@ pub fn detect_patterns(
 
 fn angular_separation(a: f64, b: f64) -> f64 {
     let mut diff = (a - b).abs() % 360.0;
-    if diff > 180.0 { diff = 360.0 - diff; }
+    if diff > 180.0 {
+        diff = 360.0 - diff;
+    }
     diff
 }
 
@@ -132,17 +144,36 @@ fn angular_separation(a: f64, b: f64) -> f64 {
 fn aspect_match(a: f64, b: f64, target_angle: f64, orb: f64) -> Option<f64> {
     let sep = angular_separation(a, b);
     let dist = (sep - target_angle).abs();
-    if dist <= orb { Some(dist) } else { None }
+    if dist <= orb {
+        Some(dist)
+    } else {
+        None
+    }
 }
 
-fn finalize(kind: PatternKind, bodies: Vec<Planet>, orbs: &[f64], pos: &[&TaggedPos]) -> AspectPattern {
-    let avg_orb = if orbs.is_empty() { 0.0 } else { orbs.iter().sum::<f64>() / orbs.len() as f64 };
+fn finalize(
+    kind: PatternKind,
+    bodies: Vec<Planet>,
+    orbs: &[f64],
+    pos: &[&TaggedPos],
+) -> AspectPattern {
+    let avg_orb = if orbs.is_empty() {
+        0.0
+    } else {
+        orbs.iter().sum::<f64>() / orbs.len() as f64
+    };
     let max_orb = orbs.iter().cloned().fold(0.0_f64, f64::max).max(1.0);
     let tightness = 1.0 - (avg_orb / max_orb).min(1.0);
-    let is_cross  = pos.iter().any(|p| p.is_natal) && pos.iter().any(|p| !p.is_natal);
+    let is_cross = pos.iter().any(|p| p.is_natal) && pos.iter().any(|p| !p.is_natal);
     let cross_mult = if is_cross { 1.0 } else { 0.6 }; // intra-chart patterns less ticker-specific
     let strength = (kind.base_strength() as f64 * (0.5 + 0.5 * tightness) * cross_mult) as f32;
-    AspectPattern { kind, bodies, avg_orb, strength, is_cross }
+    AspectPattern {
+        kind,
+        bodies,
+        avg_orb,
+        strength,
+        is_cross,
+    }
 }
 
 // ---------- Grand Trine: 3 planets, each pair in trine (120° ± 4°) -------
@@ -153,14 +184,17 @@ fn detect_grand_trines(pts: &[TaggedPos], out: &mut Vec<AspectPattern>) {
     for i in 0..n {
         for j in (i + 1)..n {
             let o_ij = match aspect_match(pts[i].longitude, pts[j].longitude, 120.0, orb_max) {
-                Some(o) => o, None => continue,
+                Some(o) => o,
+                None => continue,
             };
             for k in (j + 1)..n {
                 let o_ik = match aspect_match(pts[i].longitude, pts[k].longitude, 120.0, orb_max) {
-                    Some(o) => o, None => continue,
+                    Some(o) => o,
+                    None => continue,
                 };
                 let o_jk = match aspect_match(pts[j].longitude, pts[k].longitude, 120.0, orb_max) {
-                    Some(o) => o, None => continue,
+                    Some(o) => o,
+                    None => continue,
                 };
                 out.push(finalize(
                     PatternKind::GrandTrine,
@@ -181,16 +215,21 @@ fn detect_t_squares(pts: &[TaggedPos], out: &mut Vec<AspectPattern>) {
     for i in 0..n {
         for j in (i + 1)..n {
             let o_op = match aspect_match(pts[i].longitude, pts[j].longitude, 180.0, orb_max) {
-                Some(o) => o, None => continue,
+                Some(o) => o,
+                None => continue,
             };
             // Find a third planet that squares both ends of the opposition
             for k in 0..n {
-                if k == i || k == j { continue; }
+                if k == i || k == j {
+                    continue;
+                }
                 let o_sq1 = match aspect_match(pts[k].longitude, pts[i].longitude, 90.0, orb_max) {
-                    Some(o) => o, None => continue,
+                    Some(o) => o,
+                    None => continue,
                 };
                 let o_sq2 = match aspect_match(pts[k].longitude, pts[j].longitude, 90.0, orb_max) {
-                    Some(o) => o, None => continue,
+                    Some(o) => o,
+                    None => continue,
                 };
                 // Apex is k (the planet squaring both opposition ends)
                 out.push(finalize(
@@ -212,25 +251,32 @@ fn detect_grand_crosses(pts: &[TaggedPos], out: &mut Vec<AspectPattern>) {
     for i in 0..n {
         for j in (i + 1)..n {
             let o1 = match aspect_match(pts[i].longitude, pts[j].longitude, 180.0, orb_max) {
-                Some(o) => o, None => continue,
+                Some(o) => o,
+                None => continue,
             };
             for k in (j + 1)..n {
                 for l in (k + 1)..n {
-                    let o2 = match aspect_match(pts[k].longitude, pts[l].longitude, 180.0, orb_max) {
-                        Some(o) => o, None => continue,
+                    let o2 = match aspect_match(pts[k].longitude, pts[l].longitude, 180.0, orb_max)
+                    {
+                        Some(o) => o,
+                        None => continue,
                     };
                     // Now check 4 squares between {i,j} × {k,l}
                     let s1 = match aspect_match(pts[i].longitude, pts[k].longitude, 90.0, orb_max) {
-                        Some(o) => o, None => continue,
+                        Some(o) => o,
+                        None => continue,
                     };
                     let s2 = match aspect_match(pts[i].longitude, pts[l].longitude, 90.0, orb_max) {
-                        Some(o) => o, None => continue,
+                        Some(o) => o,
+                        None => continue,
                     };
                     let s3 = match aspect_match(pts[j].longitude, pts[k].longitude, 90.0, orb_max) {
-                        Some(o) => o, None => continue,
+                        Some(o) => o,
+                        None => continue,
                     };
                     let s4 = match aspect_match(pts[j].longitude, pts[l].longitude, 90.0, orb_max) {
-                        Some(o) => o, None => continue,
+                        Some(o) => o,
+                        None => continue,
                     };
                     out.push(finalize(
                         PatternKind::GrandCross,
@@ -253,15 +299,20 @@ fn detect_yods(pts: &[TaggedPos], out: &mut Vec<AspectPattern>) {
     for i in 0..n {
         for j in (i + 1)..n {
             let o_sext = match aspect_match(pts[i].longitude, pts[j].longitude, 60.0, orb_sext) {
-                Some(o) => o, None => continue,
+                Some(o) => o,
+                None => continue,
             };
             for k in 0..n {
-                if k == i || k == j { continue; }
+                if k == i || k == j {
+                    continue;
+                }
                 let o_q1 = match aspect_match(pts[k].longitude, pts[i].longitude, 150.0, orb_quin) {
-                    Some(o) => o, None => continue,
+                    Some(o) => o,
+                    None => continue,
                 };
                 let o_q2 = match aspect_match(pts[k].longitude, pts[j].longitude, 150.0, orb_quin) {
-                    Some(o) => o, None => continue,
+                    Some(o) => o,
+                    None => continue,
                 };
                 // Apex is k (the planet quincunx both sextile ends)
                 out.push(finalize(
@@ -285,14 +336,16 @@ fn detect_stelliums(pts: &[TaggedPos], out: &mut Vec<AspectPattern>) {
         by_sign.entry(sign).or_default().push(idx);
     }
     for (_, idxs) in by_sign.iter() {
-        if idxs.len() < 3 { continue; }
+        if idxs.len() < 3 {
+            continue;
+        }
         let bodies: Vec<Planet> = idxs.iter().map(|&i| pts[i].planet).collect();
         let participants: Vec<&TaggedPos> = idxs.iter().map(|&i| &pts[i]).collect();
         // Stellium strength scales with planet count: 3 = +6, 4 = +10, 5 = +14
         let count_bonus = 6.0_f32 + ((bodies.len() - 3) as f32) * 4.0;
         let avg_orb = 0.0; // sign-bound, no orb concept
-        let is_cross = participants.iter().any(|p| p.is_natal)
-                    && participants.iter().any(|p| !p.is_natal);
+        let is_cross =
+            participants.iter().any(|p| p.is_natal) && participants.iter().any(|p| !p.is_natal);
         let cross_mult = if is_cross { 1.0 } else { 0.6 };
         out.push(AspectPattern {
             kind: PatternKind::Stellium,
@@ -314,27 +367,42 @@ fn detect_mystic_rectangles(pts: &[TaggedPos], out: &mut Vec<AspectPattern>) {
     for a in 0..n {
         for c in (a + 1)..n {
             let o_ac = match aspect_match(pts[a].longitude, pts[c].longitude, 180.0, orb_max) {
-                Some(o) => o, None => continue,
+                Some(o) => o,
+                None => continue,
             };
             for b in 0..n {
-                if b == a || b == c { continue; }
+                if b == a || b == c {
+                    continue;
+                }
                 for d in (b + 1)..n {
-                    if d == a || d == c { continue; }
-                    let o_bd = match aspect_match(pts[b].longitude, pts[d].longitude, 180.0, orb_max) {
-                        Some(o) => o, None => continue,
+                    if d == a || d == c {
+                        continue;
+                    }
+                    let o_bd =
+                        match aspect_match(pts[b].longitude, pts[d].longitude, 180.0, orb_max) {
+                            Some(o) => o,
+                            None => continue,
+                        };
+                    let o_ab = match aspect_match(pts[a].longitude, pts[b].longitude, 60.0, orb_max)
+                    {
+                        Some(o) => o,
+                        None => continue,
                     };
-                    let o_ab = match aspect_match(pts[a].longitude, pts[b].longitude, 60.0, orb_max) {
-                        Some(o) => o, None => continue,
+                    let o_cd = match aspect_match(pts[c].longitude, pts[d].longitude, 60.0, orb_max)
+                    {
+                        Some(o) => o,
+                        None => continue,
                     };
-                    let o_cd = match aspect_match(pts[c].longitude, pts[d].longitude, 60.0, orb_max) {
-                        Some(o) => o, None => continue,
-                    };
-                    let o_ad = match aspect_match(pts[a].longitude, pts[d].longitude, 120.0, orb_max) {
-                        Some(o) => o, None => continue,
-                    };
-                    let o_bc = match aspect_match(pts[b].longitude, pts[c].longitude, 120.0, orb_max) {
-                        Some(o) => o, None => continue,
-                    };
+                    let o_ad =
+                        match aspect_match(pts[a].longitude, pts[d].longitude, 120.0, orb_max) {
+                            Some(o) => o,
+                            None => continue,
+                        };
+                    let o_bc =
+                        match aspect_match(pts[b].longitude, pts[c].longitude, 120.0, orb_max) {
+                            Some(o) => o,
+                            None => continue,
+                        };
                     out.push(finalize(
                         PatternKind::MysticRectangle,
                         vec![pts[a].planet, pts[b].planet, pts[c].planet, pts[d].planet],
@@ -355,30 +423,53 @@ fn detect_kites(pts: &[TaggedPos], out: &mut Vec<AspectPattern>) {
     for i in 0..n {
         for j in (i + 1)..n {
             let oa = match aspect_match(pts[i].longitude, pts[j].longitude, 120.0, orb_max) {
-                Some(o) => o, None => continue,
+                Some(o) => o,
+                None => continue,
             };
             for k in (j + 1)..n {
                 let ob = match aspect_match(pts[i].longitude, pts[k].longitude, 120.0, orb_max) {
-                    Some(o) => o, None => continue,
+                    Some(o) => o,
+                    None => continue,
                 };
                 let oc = match aspect_match(pts[j].longitude, pts[k].longitude, 120.0, orb_max) {
-                    Some(o) => o, None => continue,
+                    Some(o) => o,
+                    None => continue,
                 };
                 // Found a Grand Trine. Look for 4th planet opposite one of {i,j,k}
                 for l in 0..n {
-                    if l == i || l == j || l == k { continue; }
+                    if l == i || l == j || l == k {
+                        continue;
+                    }
                     for &apex in &[i, j, k] {
-                        if let Some(o_op) = aspect_match(pts[l].longitude, pts[apex].longitude, 180.0, orb_max) {
+                        if let Some(o_op) =
+                            aspect_match(pts[l].longitude, pts[apex].longitude, 180.0, orb_max)
+                        {
                             // Other two trine planets must sextile the 4th
                             let other1 = if apex == i { j } else { i };
                             let other2 = if apex == k { j } else { k };
                             let other2 = if other2 == apex { i } else { other2 };
-                            let s1 = aspect_match(pts[l].longitude, pts[other1].longitude, 60.0, orb_max);
-                            let s2 = aspect_match(pts[l].longitude, pts[other2].longitude, 60.0, orb_max);
+                            let s1 = aspect_match(
+                                pts[l].longitude,
+                                pts[other1].longitude,
+                                60.0,
+                                orb_max,
+                            );
+                            let s2 = aspect_match(
+                                pts[l].longitude,
+                                pts[other2].longitude,
+                                60.0,
+                                orb_max,
+                            );
                             if let (Some(os1), Some(os2)) = (s1, s2) {
                                 out.push(finalize(
                                     PatternKind::Kite,
-                                    vec![pts[apex].planet, pts[i].planet, pts[j].planet, pts[k].planet, pts[l].planet],
+                                    vec![
+                                        pts[apex].planet,
+                                        pts[i].planet,
+                                        pts[j].planet,
+                                        pts[k].planet,
+                                        pts[l].planet,
+                                    ],
                                     &[oa, ob, oc, o_op, os1, os2],
                                     &[&pts[i], &pts[j], &pts[k], &pts[l]],
                                 ));
@@ -423,16 +514,27 @@ mod tests {
 
     #[test]
     fn detects_exact_grand_trine() {
-        let natal = vec![pos(Planet::Sun, 0.0), pos(Planet::Mars, 120.0), pos(Planet::Jupiter, 240.0)];
+        let natal = vec![
+            pos(Planet::Sun, 0.0),
+            pos(Planet::Mars, 120.0),
+            pos(Planet::Jupiter, 240.0),
+        ];
         let transits = vec![];
         let patterns = detect_patterns(&natal, &transits);
-        let count = patterns.iter().filter(|p| p.kind == PatternKind::GrandTrine).count();
+        let count = patterns
+            .iter()
+            .filter(|p| p.kind == PatternKind::GrandTrine)
+            .count();
         assert_eq!(count, 1, "Expected exactly 1 Grand Trine, got {count}");
     }
 
     #[test]
     fn detects_t_square() {
-        let natal = vec![pos(Planet::Sun, 0.0), pos(Planet::Moon, 180.0), pos(Planet::Mars, 90.0)];
+        let natal = vec![
+            pos(Planet::Sun, 0.0),
+            pos(Planet::Moon, 180.0),
+            pos(Planet::Mars, 90.0),
+        ];
         let transits = vec![];
         let patterns = detect_patterns(&natal, &transits);
         // Moon is filtered as transit but not as natal, so this works
@@ -449,7 +551,10 @@ mod tests {
             pos(Planet::Mercury, 25.0),
         ];
         let patterns = detect_patterns(&natal, &[]);
-        let stelliums: Vec<_> = patterns.iter().filter(|p| p.kind == PatternKind::Stellium).collect();
+        let stelliums: Vec<_> = patterns
+            .iter()
+            .filter(|p| p.kind == PatternKind::Stellium)
+            .collect();
         assert_eq!(stelliums.len(), 1);
         assert_eq!(stelliums[0].bodies.len(), 3);
     }
@@ -480,7 +585,11 @@ mod tests {
 
     #[test]
     fn pure_natal_pattern_not_cross() {
-        let natal = vec![pos(Planet::Sun, 0.0), pos(Planet::Mars, 120.0), pos(Planet::Jupiter, 240.0)];
+        let natal = vec![
+            pos(Planet::Sun, 0.0),
+            pos(Planet::Mars, 120.0),
+            pos(Planet::Jupiter, 240.0),
+        ];
         let patterns = detect_patterns(&natal, &[]);
         let gt = patterns.iter().find(|p| p.kind == PatternKind::GrandTrine);
         assert!(gt.is_some());
@@ -496,7 +605,8 @@ mod tests {
         ];
         let patterns = detect_patterns(&natal, &[]);
         // No 3-body geometric patterns should match these random angles
-        let geometric: Vec<_> = patterns.iter()
+        let geometric: Vec<_> = patterns
+            .iter()
             .filter(|p| !matches!(p.kind, PatternKind::Stellium))
             .collect();
         assert!(geometric.is_empty(), "Unexpected patterns: {geometric:?}");

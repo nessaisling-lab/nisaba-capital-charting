@@ -67,9 +67,9 @@ impl CriticalDegree {
     pub fn label(self) -> &'static str {
         match self {
             Self::WorldDegree => "World degree (0° cardinal)",
-            Self::Cardinal    => "Critical degree (cardinal)",
-            Self::Fixed       => "Critical degree (fixed)",
-            Self::Mutable     => "Critical degree (mutable)",
+            Self::Cardinal => "Critical degree (cardinal)",
+            Self::Fixed => "Critical degree (fixed)",
+            Self::Mutable => "Critical degree (mutable)",
         }
     }
 
@@ -89,7 +89,9 @@ impl CriticalDegree {
 /// half a degree of the critical point counts as on it).
 pub fn is_critical_degree(lon: f64) -> Option<CriticalDegree> {
     let mut l = lon % 360.0;
-    if l < 0.0 { l += 360.0; }
+    if l < 0.0 {
+        l += 360.0;
+    }
     let sign_index = (l / 30.0).floor() as usize % 12;
     let degree_in_sign = l - sign_index as f64 * 30.0;
     let modality = modality_for_sign_index(sign_index);
@@ -100,8 +102,7 @@ pub fn is_critical_degree(lon: f64) -> Option<CriticalDegree> {
             // 0° cardinal = world degree (special)
             if degree_in_sign < TOL || degree_in_sign > (30.0 - TOL) {
                 Some(CriticalDegree::WorldDegree)
-            } else if (degree_in_sign - 13.0).abs() < TOL
-                   || (degree_in_sign - 26.0).abs() < TOL {
+            } else if (degree_in_sign - 13.0).abs() < TOL || (degree_in_sign - 26.0).abs() < TOL {
                 Some(CriticalDegree::Cardinal)
             } else {
                 None
@@ -109,8 +110,8 @@ pub fn is_critical_degree(lon: f64) -> Option<CriticalDegree> {
         }
         SignModality::Fixed => {
             // Fixed: 8-9° and 21-22° (tighter ±0.5° each)
-            if (degree_in_sign - 8.5).abs() < 1.0 + TOL
-            || (degree_in_sign - 21.5).abs() < 1.0 + TOL {
+            if (degree_in_sign - 8.5).abs() < 1.0 + TOL || (degree_in_sign - 21.5).abs() < 1.0 + TOL
+            {
                 Some(CriticalDegree::Fixed)
             } else {
                 None
@@ -118,8 +119,7 @@ pub fn is_critical_degree(lon: f64) -> Option<CriticalDegree> {
         }
         SignModality::Mutable => {
             // Mutable: 4° and 17°
-            if (degree_in_sign - 4.0).abs() < TOL
-            || (degree_in_sign - 17.0).abs() < TOL {
+            if (degree_in_sign - 4.0).abs() < TOL || (degree_in_sign - 17.0).abs() < TOL {
                 Some(CriticalDegree::Mutable)
             } else {
                 None
@@ -151,9 +151,9 @@ impl OobState {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Normal    => "in bounds",
-            Self::OobNorth  => "out-of-bounds north",
-            Self::OobSouth  => "out-of-bounds south",
+            Self::Normal => "in bounds",
+            Self::OobNorth => "out-of-bounds north",
+            Self::OobSouth => "out-of-bounds south",
         }
     }
 }
@@ -174,7 +174,11 @@ pub fn classify_oob(declination: f64) -> OobState {
 /// planets are *louder* — they exceed the Sun's natural envelope, so
 /// their expression is amplified (often unpredictably). +25%.
 pub fn oob_strength_multiplier(state: OobState) -> f64 {
-    if state.is_out_of_bounds() { 1.25 } else { 1.0 }
+    if state.is_out_of_bounds() {
+        1.25
+    } else {
+        1.0
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -185,14 +189,17 @@ pub fn oob_strength_multiplier(state: OobState) -> f64 {
 #[derive(Debug, Clone, Copy)]
 pub struct PrecisionFlags {
     pub critical: Option<CriticalDegree>,
-    pub oob:      OobState,
+    pub oob: OobState,
 }
 
 impl PrecisionFlags {
     /// Compose the combined strength multiplier from both flags.
     /// Caps at 2.0× to avoid runaway scoring on stacked flags.
     pub fn combined_multiplier(&self) -> f64 {
-        let crit = self.critical.map(|c| c.strength_multiplier()).unwrap_or(1.0);
+        let crit = self
+            .critical
+            .map(|c| c.strength_multiplier())
+            .unwrap_or(1.0);
         let oob_m = oob_strength_multiplier(self.oob);
         (crit * oob_m).min(2.0)
     }
@@ -201,8 +208,12 @@ impl PrecisionFlags {
     /// Empty string if nothing notable.
     pub fn label(&self) -> String {
         let mut parts = Vec::new();
-        if let Some(c) = self.critical { parts.push(c.label()); }
-        if self.oob.is_out_of_bounds() { parts.push(self.oob.label()); }
+        if let Some(c) = self.critical {
+            parts.push(c.label());
+        }
+        if self.oob.is_out_of_bounds() {
+            parts.push(self.oob.label());
+        }
         parts.join(" · ")
     }
 }
@@ -212,7 +223,7 @@ impl PrecisionFlags {
 pub fn flags_for(lon: f64, declination: f64) -> PrecisionFlags {
     PrecisionFlags {
         critical: is_critical_degree(lon),
-        oob:      classify_oob(declination),
+        oob: classify_oob(declination),
     }
 }
 
@@ -287,8 +298,10 @@ mod tests {
     /// World degree mult is highest.
     #[test]
     fn world_degree_strongest() {
-        assert!(CriticalDegree::WorldDegree.strength_multiplier()
-            > CriticalDegree::Cardinal.strength_multiplier());
+        assert!(
+            CriticalDegree::WorldDegree.strength_multiplier()
+                > CriticalDegree::Cardinal.strength_multiplier()
+        );
     }
 
     /// OOB classification.
@@ -314,7 +327,7 @@ mod tests {
     fn combined_multiplier_caps() {
         let flags = PrecisionFlags {
             critical: Some(CriticalDegree::WorldDegree), // 1.5
-            oob:      OobState::OobNorth,                 // 1.25
+            oob: OobState::OobNorth,                     // 1.25
         };
         // 1.5 × 1.25 = 1.875 → under cap
         let m = flags.combined_multiplier();
@@ -326,7 +339,7 @@ mod tests {
     fn combined_label() {
         let flags = PrecisionFlags {
             critical: Some(CriticalDegree::WorldDegree),
-            oob:      OobState::OobNorth,
+            oob: OobState::OobNorth,
         };
         let label = flags.label();
         assert!(label.contains("World degree"));
@@ -338,10 +351,9 @@ mod tests {
     fn empty_label() {
         let flags = PrecisionFlags {
             critical: None,
-            oob:      OobState::Normal,
+            oob: OobState::Normal,
         };
         assert_eq!(flags.label(), "");
         assert_eq!(flags.combined_multiplier(), 1.0);
     }
-
 }

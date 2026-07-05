@@ -43,35 +43,56 @@ pub async fn fetch_all(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) ->
 
     // 1. Global stats — total mcap, volume, BTC/ETH dominance
     let global_url = format!("{API_BASE}/global");
-    match client.get(&global_url)
+    match client
+        .get(&global_url)
         .header("User-Agent", "NisabaEngine/0.1")
-        .send().await
+        .send()
+        .await
         .context("CoinGecko /global")
     {
         Ok(resp) if resp.status().is_success() => {
             let body: GlobalPayload = resp.json().await.context("CoinGecko /global parse")?;
             // Total market cap (USD)
             if let Some(&mcap) = body.data.total_market_cap.get("usd") {
-                store_obs(&pool, "total_market_cap_usd",
-                    "Crypto market cap (total, USD)", "USD", "GLOBAL",
-                    today, mcap).await?;
+                store_obs(
+                    &pool,
+                    "total_market_cap_usd",
+                    "Crypto market cap (total, USD)",
+                    "USD",
+                    "GLOBAL",
+                    today,
+                    mcap,
+                )
+                .await?;
                 total += 1;
             }
             // Total 24h volume (USD)
             if let Some(&vol) = body.data.total_volume.get("usd") {
-                store_obs(&pool, "total_volume_24h_usd",
-                    "Crypto 24h volume (total, USD)", "USD", "GLOBAL",
-                    today, vol).await?;
+                store_obs(
+                    &pool,
+                    "total_volume_24h_usd",
+                    "Crypto 24h volume (total, USD)",
+                    "USD",
+                    "GLOBAL",
+                    today,
+                    vol,
+                )
+                .await?;
                 total += 1;
             }
             // Dominance percentages
             for (symbol, &pct) in body.data.market_cap_percentage.iter() {
                 if matches!(symbol.as_str(), "btc" | "eth") {
-                    store_obs(&pool,
+                    store_obs(
+                        &pool,
                         &format!("dominance_{symbol}"),
                         &format!("{} dominance (%)", symbol.to_uppercase()),
-                        "%", "GLOBAL",
-                        today, pct).await?;
+                        "%",
+                        "GLOBAL",
+                        today,
+                        pct,
+                    )
+                    .await?;
                     total += 1;
                 }
             }
@@ -86,36 +107,66 @@ pub async fn fetch_all(pool: Arc<sqlx::PgPool>, client: Arc<reqwest::Client>) ->
     let coins_url = format!(
         "{API_BASE}/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=20&page=1"
     );
-    match client.get(&coins_url)
+    match client
+        .get(&coins_url)
         .header("User-Agent", "NisabaEngine/0.1")
-        .send().await
+        .send()
+        .await
     {
         Ok(resp) if resp.status().is_success() => {
             let coins: Vec<CoinMarket> = resp.json().await.context("CoinGecko /coins parse")?;
             for coin in coins {
                 let region = coin.symbol.to_uppercase();
                 if let Some(price) = coin.current_price {
-                    store_obs(&pool, "price_usd",
+                    store_obs(
+                        &pool,
+                        "price_usd",
                         &format!("{} price (USD)", coin.name),
-                        "USD", &region, today, price).await?;
+                        "USD",
+                        &region,
+                        today,
+                        price,
+                    )
+                    .await?;
                     total += 1;
                 }
                 if let Some(mcap) = coin.market_cap {
-                    store_obs(&pool, "market_cap_usd",
+                    store_obs(
+                        &pool,
+                        "market_cap_usd",
                         &format!("{} market cap (USD)", coin.name),
-                        "USD", &region, today, mcap).await?;
+                        "USD",
+                        &region,
+                        today,
+                        mcap,
+                    )
+                    .await?;
                     total += 1;
                 }
                 if let Some(vol) = coin.total_volume {
-                    store_obs(&pool, "volume_24h_usd",
+                    store_obs(
+                        &pool,
+                        "volume_24h_usd",
                         &format!("{} 24h volume (USD)", coin.name),
-                        "USD", &region, today, vol).await?;
+                        "USD",
+                        &region,
+                        today,
+                        vol,
+                    )
+                    .await?;
                     total += 1;
                 }
                 if let Some(chg) = coin.price_change_percentage_24h {
-                    store_obs(&pool, "price_change_24h_pct",
+                    store_obs(
+                        &pool,
+                        "price_change_24h_pct",
                         &format!("{} 24h change (%)", coin.name),
-                        "%", &region, today, chg).await?;
+                        "%",
+                        &region,
+                        today,
+                        chg,
+                    )
+                    .await?;
                     total += 1;
                 }
                 let _ = coin.id; // silence unused
