@@ -2,6 +2,11 @@
 name = "nisaba_engine"
 version = "12.3.0"
 edition = "2021"
+# AGPL is inherited, not chosen: `swiss-eph` (below) is AGPL-3.0 and is linked
+# into all three binaries, so the combined work must be conveyed under the same
+# terms. Relicensing requires replacing that dependency or buying the Swiss
+# Ephemeris Professional License from Astrodienst. See README "License".
+license = "AGPL-3.0-or-later"
 
 [[bin]]
 name = "scraper"
