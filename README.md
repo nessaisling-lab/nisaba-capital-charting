@@ -262,6 +262,68 @@ AAPL chart (IPO 1980-12-12 09:30 EST) round-trips through every astrology module
 
 ---
 
+## License
+
+**GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later).** Full text in [`LICENSE`](LICENSE).
+
+Copyright © 2026 Aisling Leiva.
+
+### Why AGPL, and not something more permissive
+
+This license is **inherited, not preferred.** The astrology engine calls Swiss
+Ephemeris through the [`swiss-eph`](https://crates.io/crates/swiss-eph) crate
+(`Cargo.toml`, `src/astrology/swisseph_bridge.rs`), which is published under
+AGPL-3.0. Swiss Ephemeris itself is dual-licensed by Astrodienst: AGPL, or a
+paid commercial license.
+
+The crate is statically linked into all three binaries — `dashboard`, `scraper`,
+and `sidecar` — so the compiled program is a combined work. Distributing it
+therefore obliges the whole thing to be conveyed under the AGPL. Choosing MIT or
+Apache-2.0 here would not have made the code permissive; it would have made the
+repository non-compliant.
+
+Two consequences worth stating plainly rather than leaving for someone to
+discover:
+
+- **§13 covers network use.** The `sidecar` binary serves an HTTP API. If you
+  run a modified version and let users interact with it over a network, §13
+  requires you to offer those users the corresponding source. Running it
+  privately and unmodified triggers nothing.
+- **The `.se1` question is unaffected.** The build uses the embedded Moshier
+  analytical ephemeris, so no external ephemeris data files ship with it. That
+  changes the accuracy and the data footprint. It does not change the license.
+
+### Relicensing this project
+
+All commits are authored by the same person under two accounts
+(`aislingld-pursuit`, `nessaisling-lab`), so there is a single copyright holder
+and no contributor agreements are outstanding. The blocker is the dependency,
+not the ownership. Relicensing would require either:
+
+1. **Buying the Swiss Ephemeris Professional License** from Astrodienst, which
+   permits closed-source distribution; or
+2. **Replacing the ephemeris backend** with a permissively licensed one — for
+   example [ANISE](https://github.com/nyx-space/anise) (MPL-2.0) reading a
+   public-domain JPL DE440 kernel — and reimplementing the apparent-position
+   layer that Swiss Ephemeris currently provides.
+
+Neither is planned for this repository. It is a capstone artifact, and AGPL is
+the correct resting state for it.
+
+### Third-party components
+
+| Component | License | Note |
+|---|---|---|
+| Swiss Ephemeris (via `swiss-eph`) | AGPL-3.0 / commercial | The source of this project's copyleft |
+| JPL Development Ephemeris | Public domain | NASA-produced data underlying Swiss Ephemeris |
+| `iced`, `wgpu` and the wider Rust dependency tree | MIT / Apache-2.0 | Notice retention only |
+| Bundled fonts (`assets/fonts/`) | SIL OFL 1.1 and equivalents | Ship the accompanying license files when redistributing |
+
+> This section describes the licensing position of this repository. It is not
+> legal advice.
+
+---
+
 ## Brand family
 
 The Nisaba product line is named for the Sumerian goddess of writing, accounts, and patron of scribes:
