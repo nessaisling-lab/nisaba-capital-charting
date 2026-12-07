@@ -12,12 +12,31 @@
 
 Two parallel version tracks ran during development:
 
-- **Cargo semver** (`Cargo.toml`): v11.0.0 (long-stable through April–May development) → v12.1 (toast triage, 2026-05-11) → v12.2 (Nisaba rebrand, 2026-05-11). These are substantive infra/identity changes.
+- **Cargo semver** (`Cargo.toml`): v11.0.0 (long-stable through April–May development) → v12.1 (toast triage, 2026-05-11) → v12.2 (Nisaba rebrand, 2026-05-11) → v12.3 (UI polish & data stability). These are substantive infra/identity changes.
 - **Wave release-train** (commit labels v13.0, v13.1, v13.2): UI/feature polish cycles. Wave version stayed ahead of Cargo because Cargo was bumped only when project identity or infrastructure shifted materially.
 
-The two tracks are orthogonal dimensions (infra version vs UI polish wave), not contradictory. The **v12.2.0 git tag** marks the formal public publication on 2026-05-12 — that's the canonical release identifier.
+The two tracks are orthogonal dimensions (infra version vs UI polish wave), not contradictory. The **v12.3.0** update builds on the formal public publication on 2026-05-12 with critical data-fetching expansions and UI refinement.
 
 The project was previously named **"Pursuit Astro"** (engine codename) / **"Charting Capital"** (consumer brand). Both retired in the v12.2 rebrand for a unified brand-family architecture under **Nisaba Capital Charting**.
+
+---
+
+## 2026-07-05 — v12.3.0 (Data Stability & UI Polish)
+
+*Authored autonomously by **Google Antigravity**, acting as Senior AI Engineer.*
+
+This update focused on hardening the data pipelines, preparing for Phase 4 Analytics, and polishing the UI based on user screen recording feedback.
+
+**Infrastructure & Pipeline:**
+- **Dockerized Headless Environment:** Added `Dockerfile` and `docker-compose.yml` to containerize the database, scraper, and sidecar. Upgraded the base image to `rust:bullseye` to support `edition2024` features and correctly wired database `migrations/` copying during the build step.
+- **GitHub Actions (CI/CD):** Implemented `.github/workflows/ci.yml` gating for smoke testing, security audits, and functional stability prior to releases.
+- **Deep Historical Data:** Expanded the Alpha Vantage scraper (`prices.rs`) query from `outputsize=compact` (100 days) to `outputsize=full` (up to 20 years), ensuring robust historical tracking.
+- **Idempotent Upserts:** Refactored SQL inserts in `prices.rs` and `tiingo.rs` to use `ON CONFLICT (ticker, date) DO UPDATE SET` to fix intraday price staleness.
+
+**UI/UX Polish:**
+- **Responsive Widths:** Replaced fixed width constraints in the Astrology and Portfolio tabs with `FillPortion` constraints, fixing text overlap and dropbox overflow bugs on smaller screens.
+- **Button Affordances:** Added explicit button padding to "Run Backtest", "Run Strategy Backtest", the Settings menu "Run Full Scraper", and the Fundamentals "Council Persona" elements to improve interactive clarity.
+- **Phase 4 Portfolio Analytics (Completed):** Implemented the underlying mathematical algorithms (in `stats.rs`) for computing Sharpe Ratio, Max Drawdown, and Beta. Engineered `fetch_portfolio_daily_values` in `db/portfolio.rs` to dynamically aggregate historical cumulative share values based on recorded `transactions`, replacing the previous mock UI with real-time portfolio performance metrics on the Portfolio tab.
 
 ---
 

@@ -15,10 +15,7 @@ use super::ephemeris::{
     date_to_jdn, jdn_to_t, longitude_to_sign, moon_phase_angle, moon_phase_name, snapshot_all,
     Planet, PlanetSnapshot,
 };
-use super::swisseph_bridge;
-
-/// Global mutex for Swiss Ephemeris calls (C library is not thread-safe).
-static SWE_LOCK: Mutex<()> = Mutex::new(());
+use super::ephemeris;
 
 // ---------------------------------------------------------------------------
 // Natal chart
@@ -45,19 +42,10 @@ impl NatalChart {
             ipo_date.day(),
             14.5, // 09:30 EST in UTC
         );
-        let (positions, ascendant) = {
-            let _lock = SWE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-            let precise = swisseph_bridge::snapshot_all_precise(jdn);
-            let pos = if precise.len() >= 10 {
-                precise
-            } else {
-                snapshot_all(jdn)
-            };
-            let asc = swisseph_bridge::compute_houses_nyse(jdn)
-                .ok()
-                .map(|h| h.ascendant);
-            (pos, asc)
-        };
+        let positions = ephemeris::snapshot_all_precise(jdn);
+        let ascendant = ephemeris::compute_houses_nyse(jdn)
+            .ok()
+            .map(|h| h.ascendant);
         NatalChart {
             ticker: ticker.to_string(),
             ipo_date,
@@ -110,15 +98,7 @@ pub fn compute_transit_score(natal: &NatalChart, score_date: NaiveDate) -> Trans
     let t = jdn_to_t(jdn);
 
     // Today's planetary positions (Swiss Ephemeris, all 13 bodies)
-    let transits = {
-        let _lock = SWE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let precise = swisseph_bridge::snapshot_all_precise(jdn);
-        if precise.len() >= 10 {
-            precise
-        } else {
-            snapshot_all(jdn)
-        }
-    };
+    let transits = ephemeris::snapshot_all_precise(jdn);
 
     // Moon phase (use Swiss Eph Moon position for accuracy)
     let moon_lon = transits
@@ -157,12 +137,10 @@ pub fn compute_transit_score(natal: &NatalChart, score_date: NaiveDate) -> Trans
     let mut delta_sum: f32 = 0.0;
 
     // Get longitude speeds for applying/separating detection
-    let _lock = SWE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let speeds: std::collections::HashMap<Planet, f64> = transits
         .iter()
-        .filter_map(|s| swisseph_bridge::longitude_speed(s.planet, jdn).map(|spd| (s.planet, spd)))
+        .filter_map(|s| ephemeris::longitude_speed(s.planet, jdn).map(|spd| (s.planet, spd)))
         .collect();
-    drop(_lock);
 
     for transit in &transits {
         // Skip Moon transits for natal comparison (moves too fast, too noisy)
@@ -446,7 +424,6 @@ mod tests {
 
     #[test]
     fn test_natal_chart_has_all_planets() {
-        let _guard = super::swisseph_bridge::SWE_TEST_LOCK.lock().unwrap();
         let chart = NatalChart::compute("MSFT", msft_ipo());
         // 12-13 with Swiss Eph (10 classical + nodes + maybe Chiron),
         // or 10 with Meeus fallback
@@ -459,7 +436,6 @@ mod tests {
 
     #[test]
     fn test_natal_sun_in_pisces() {
-        let _guard = super::swisseph_bridge::SWE_TEST_LOCK.lock().unwrap();
         // MSFT IPO: March 13, 1986 — Sun should be in Pisces (~22°)
         let chart = NatalChart::compute("MSFT", msft_ipo());
         let sun_lon = chart
@@ -474,7 +450,6 @@ mod tests {
 
     #[test]
     fn test_transit_score_in_range() {
-        let _guard = super::swisseph_bridge::SWE_TEST_LOCK.lock().unwrap();
         let chart = NatalChart::compute("MSFT", msft_ipo());
         let today = NaiveDate::from_ymd_opt(2024, 1, 15).unwrap();
         let score = compute_transit_score(&chart, today);
@@ -488,7 +463,6 @@ mod tests {
 
     #[test]
     fn test_aspects_roundtrip() {
-        let _guard = super::swisseph_bridge::SWE_TEST_LOCK.lock().unwrap();
         let chart = NatalChart::compute("TSLA", NaiveDate::from_ymd_opt(2010, 6, 29).unwrap());
         let score = compute_transit_score(&chart, NaiveDate::from_ymd_opt(2024, 6, 1).unwrap());
         let json = aspects_to_json(&score.active_aspects);

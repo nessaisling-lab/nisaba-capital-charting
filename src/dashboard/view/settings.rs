@@ -157,6 +157,7 @@ impl Dashboard {
             refresh_row,
             Space::new().height(Length::Fixed(8.0)),
             button(text("Run Full Scraper (All Tickers)").size(theme::text_sm()))
+                .padding([8, 16])
                 .on_press(Message::RunFullScraper),
         ]
         .spacing(6);

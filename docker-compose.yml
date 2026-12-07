@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:14-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: nisaba
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  sidecar:
+    build: .
+    command: sidecar
+    ports:
+      - "8765:8765"
+    environment:
+      - DATABASE_URL=postgres://postgres:password@postgres:5432/nisaba
+      # Add API keys here if needed
+      # - ALPHAVANTAGE_API_KEY=your_key
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  scraper:
+    build: .
+    command: scraper
+    environment:
+      - DATABASE_URL=postgres://postgres:password@postgres:5432/nisaba
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # Wait for migrations to finish if we add an init container, but scraper can handle it.
+
+volumes:
+  postgres_data:

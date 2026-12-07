@@ -1,7 +1,7 @@
 use iced::widget::{button, column, row, text, text_input, Column, Row, Space};
 use iced::{Alignment, Element, Length};
 
-use super::shared::{card, editorial_heading, editorial_subheading, section_rule};
+use super::shared::{card, editorial_heading, editorial_subheading, section_rule, explain};
 use crate::font;
 use crate::helpers;
 use crate::state::{Dashboard, Message};
@@ -162,11 +162,37 @@ impl Dashboard {
             .into()
         };
 
-        // ── Macro Strip ─────────────────────────────────────
         let macro_strip = self.build_macro_strip();
+
+        // ── Portfolio Metrics ────────────────────────────────
+        let metrics_card = card(row![
+            column![
+                explain(text("Sharpe Ratio").size(theme::text_sm()), "Risk-adjusted return vs Risk-Free Rate"),
+                text(format!("{:.2}", self.portfolio_metrics.sharpe_ratio))
+                    .font(font::DISPLAY)
+                    .size(theme::text_2xl())
+                    .color(if self.portfolio_metrics.sharpe_ratio > 1.0 { theme::ZONE_OPTIMAL } else { theme::ZONE_NEUTRAL }),
+            ].width(Length::FillPortion(1)),
+            column![
+                explain(text("Max Drawdown").size(theme::text_sm()), "Largest peak-to-trough drop"),
+                text(format!("{:.1}%", self.portfolio_metrics.max_drawdown))
+                    .font(font::DISPLAY)
+                    .size(theme::text_2xl())
+                    .color(theme::ZONE_MISALIGNED),
+            ].width(Length::FillPortion(1)),
+            column![
+                explain(text("Beta").size(theme::text_sm()), "Volatility relative to SPY"),
+                text(format!("{:.2}", self.portfolio_metrics.beta))
+                    .font(font::DISPLAY)
+                    .size(theme::text_2xl())
+                    .color(if self.portfolio_metrics.beta < 1.0 { theme::ZONE_OPTIMAL } else { theme::ZONE_NEUTRAL }),
+            ].width(Length::FillPortion(1)),
+        ].spacing(20));
 
         let top_section = column![
             editorial_heading("Portfolio & Macro"),
+            Space::new().height(Length::Fixed(theme::SPACE_MD)),
+            metrics_card,
             Space::new().height(Length::Fixed(theme::SPACE_MD)),
             card(macro_strip)
         ];

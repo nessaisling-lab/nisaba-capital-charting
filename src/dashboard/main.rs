@@ -24,6 +24,7 @@ mod strategy;
 mod tabs;
 mod theme;
 mod update;
+mod vault;
 mod view;
 
 use state::Dashboard;

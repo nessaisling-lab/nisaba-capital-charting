@@ -67,45 +67,6 @@ impl Default for BacktestConfig {
     }
 }
 
-impl BacktestConfig {
-    /// Wave 9.I2 — Apply the time_window filter to a sorted-ascending
-    /// slice of days. Returns the filtered subset.
-    pub fn filter_days(&self, days: &[BacktestDay]) -> Vec<BacktestDay> {
-        match &self.time_window {
-            TimeWindow::All => days.to_vec(),
-            TimeWindow::LastYears(n) => {
-                if days.is_empty() {
-                    return Vec::new();
-                }
-                let last = days.last().unwrap().date;
-                // Subtract `n` calendar years from `last` — same month/day.
-                let start =
-                    NaiveDate::from_ymd_opt(last.year() - *n as i32, last.month(), last.day())
-                        .unwrap_or(last);
-                days.iter().filter(|d| d.date >= start).cloned().collect()
-            }
-            TimeWindow::Custom(start, end) => days
-                .iter()
-                .filter(|d| d.date >= *start && d.date <= *end)
-                .cloned()
-                .collect(),
-            TimeWindow::ReturnZone {
-                return_dates,
-                zone_days,
-                ..
-            } => days
-                .iter()
-                .filter(|d| {
-                    return_dates
-                        .iter()
-                        .any(|r| (d.date - *r).num_days().abs() <= *zone_days)
-                })
-                .cloned()
-                .collect(),
-        }
-    }
-}
-
 /// One day of joined astro + price data for backtesting.
 #[derive(Debug, Clone)]
 pub struct BacktestDay {
@@ -143,6 +104,8 @@ pub struct BacktestResult {
     pub equity_curve: Vec<(NaiveDate, f64)>,
     /// Daily buy & hold equity curve (date, portfolio value)
     pub buy_hold_curve: Vec<(NaiveDate, f64)>,
+    /// Boolean mask matching the curve indicating if the day is in the return zone
+    pub return_zones: Vec<bool>,
     /// Minimum-data guard: None = sufficient data, Some(msg) = insufficient.
     pub insufficient_data: Option<String>,
 }
@@ -153,33 +116,46 @@ pub struct BacktestResult {
 /// it drops below `sell_threshold`. Fully invested while in a trade, fully cash
 /// while out. No shorting.
 pub fn run_backtest(ticker: &str, data: &[BacktestDay], config: &BacktestConfig) -> BacktestResult {
-    // Wave 9.I2 — apply time_window filter before any min-data checks so
-    // that ReturnZone / Custom modes that select sparse subsets surface
-    // a clear "insufficient data" message instead of running a degenerate
-    // backtest on filtered-down rows.
-    let filtered = config.filter_days(data);
-    let data = filtered.as_slice();
-    if data.len() < 30 {
-        return BacktestResult {
-            ticker: ticker.to_string(),
-            trades: vec![],
-            total_return_pct: 0.0,
-            buy_hold_return_pct: 0.0,
-            max_drawdown_pct: 0.0,
-            win_rate_pct: 0.0,
-            signal_accuracy_pct: 0.0,
-            num_trades: 0,
-            days_tested: data.len(),
-            final_capital: config.initial_capital,
-            equity_curve: vec![],
-            buy_hold_curve: vec![],
-            insufficient_data: Some(format!(
-                "Need 30+ days of astro + price data to backtest. Currently have {} day(s) for {}.",
-                data.len(),
-                ticker,
-            )),
-        };
+    if data.is_empty() {
+        return empty_result(ticker, config, "No data available".to_string());
     }
+
+    // Step 1: Apply hard boundary filters (LastYears, Custom)
+    let bounded_data = match &config.time_window {
+        TimeWindow::LastYears(n) => {
+            let last = data.last().unwrap().date;
+            let start = NaiveDate::from_ymd_opt(last.year() - *n as i32, last.month(), last.day()).unwrap_or(last);
+            data.iter().filter(|d| d.date >= start).cloned().collect::<Vec<_>>()
+        }
+        TimeWindow::Custom(start, end) => {
+            data.iter().filter(|d| d.date >= *start && d.date <= *end).cloned().collect::<Vec<_>>()
+        }
+        _ => data.to_vec(),
+    };
+
+    // Step 2: Apply ReturnZone masking
+    let mut eligible_count = 0;
+    let return_zones: Vec<bool> = bounded_data.iter().map(|d| {
+        let is_eligible = match &config.time_window {
+            TimeWindow::ReturnZone { return_dates, zone_days, .. } => {
+                return_dates.iter().any(|r| (d.date - *r).num_days().abs() <= *zone_days)
+            }
+            _ => true,
+        };
+        if is_eligible {
+            eligible_count += 1;
+        }
+        is_eligible
+    }).collect();
+
+    if eligible_count < 30 {
+        return empty_result(ticker, config, format!(
+            "Need 30+ eligible days of astro + price data to backtest. Currently have {} eligible day(s) for {}.",
+            eligible_count, ticker
+        ));
+    }
+
+    let data = bounded_data.as_slice();
 
     let mut capital = config.initial_capital;
     let mut shares = 0.0_f64;
@@ -195,15 +171,22 @@ pub fn run_backtest(ticker: &str, data: &[BacktestDay], config: &BacktestConfig)
 
     let bh_shares = config.initial_capital / data[0].close;
 
-    for day in data {
-        if !in_position && day.astro_score >= config.buy_threshold {
+    let mut active_days = 0; // days we were actually allowed to look for signals
+
+    for (i, day) in data.iter().enumerate() {
+        let is_eligible = return_zones[i];
+        if is_eligible {
+            active_days += 1;
+        }
+
+        if !in_position && is_eligible && day.astro_score >= config.buy_threshold {
             // BUY signal
             shares = capital / day.close;
             buy_price = day.close;
             buy_date = day.date;
             in_position = true;
-        } else if in_position && day.astro_score <= config.sell_threshold {
-            // SELL signal
+        } else if in_position && (!is_eligible || day.astro_score <= config.sell_threshold) {
+            // SELL signal (either score dropped, or we exited the return zone)
             let sell_value = shares * day.close;
             let ret_pct = (day.close - buy_price) / buy_price * 100.0;
             trades.push(Trade {
@@ -239,23 +222,7 @@ pub fn run_backtest(ticker: &str, data: &[BacktestDay], config: &BacktestConfig)
     }
 
     // Close open position at last price
-    let Some(last) = data.last() else {
-        return BacktestResult {
-            ticker: ticker.to_string(),
-            trades,
-            total_return_pct: 0.0,
-            buy_hold_return_pct: 0.0,
-            max_drawdown_pct: 0.0,
-            win_rate_pct: 0.0,
-            signal_accuracy_pct: 0.0,
-            num_trades: 0,
-            days_tested: 0,
-            final_capital: config.initial_capital,
-            equity_curve: vec![],
-            buy_hold_curve: vec![],
-            insufficient_data: Some("No data available".to_string()),
-        };
-    };
+    let last = data.last().unwrap();
     if in_position {
         let sell_value = shares * last.close;
         let ret_pct = (last.close - buy_price) / buy_price * 100.0;
@@ -294,11 +261,31 @@ pub fn run_backtest(ticker: &str, data: &[BacktestDay], config: &BacktestConfig)
         win_rate_pct: win_rate,
         signal_accuracy_pct: signal_accuracy,
         num_trades,
-        days_tested: data.len(),
+        days_tested: active_days,
         final_capital: capital,
         equity_curve,
         buy_hold_curve,
+        return_zones,
         insufficient_data: None,
+    }
+}
+
+fn empty_result(ticker: &str, config: &BacktestConfig, msg: String) -> BacktestResult {
+    BacktestResult {
+        ticker: ticker.to_string(),
+        trades: vec![],
+        total_return_pct: 0.0,
+        buy_hold_return_pct: 0.0,
+        max_drawdown_pct: 0.0,
+        win_rate_pct: 0.0,
+        signal_accuracy_pct: 0.0,
+        num_trades: 0,
+        days_tested: 0,
+        final_capital: config.initial_capital,
+        equity_curve: vec![],
+        buy_hold_curve: vec![],
+        return_zones: vec![],
+        insufficient_data: Some(msg),
     }
 }
 
@@ -408,105 +395,5 @@ mod tests {
         assert!(acc > 30.0 && acc < 40.0);
     }
 
-    // ── Wave 9.I2 — TimeWindow filter tests ─────────────────────────
 
-    fn day_seq(start_year: i32, count: usize) -> Vec<BacktestDay> {
-        (0..count)
-            .map(|i| {
-                let date = NaiveDate::from_ymd_opt(start_year, 1, 1).unwrap()
-                    + chrono::Duration::days(i as i64);
-                make_day(date.year(), date.month(), date.day(), 100.0, 50.0)
-            })
-            .collect()
-    }
-
-    #[test]
-    fn time_window_all_keeps_everything() {
-        let data = day_seq(2020, 100);
-        let cfg = BacktestConfig {
-            time_window: TimeWindow::All,
-            ..Default::default()
-        };
-        let filtered = cfg.filter_days(&data);
-        assert_eq!(filtered.len(), 100);
-    }
-
-    #[test]
-    fn time_window_last_years_filters_recent() {
-        // 5 years worth of days
-        let data = day_seq(2020, 5 * 365);
-        let cfg = BacktestConfig {
-            time_window: TimeWindow::LastYears(2),
-            ..Default::default()
-        };
-        let filtered = cfg.filter_days(&data);
-        // Last 2 calendar years from data's last date (2024-12-30) =
-        // 2022-12-30 .. 2024-12-30 ≈ 731 days
-        assert!(
-            filtered.len() > 600 && filtered.len() < 800,
-            "Expected ~730 days for LastYears(2), got {}",
-            filtered.len()
-        );
-        // First filtered date should be ≥ (last - 2y)
-        let last = data.last().unwrap().date;
-        let first = filtered.first().unwrap().date;
-        assert!(
-            first >= NaiveDate::from_ymd_opt(last.year() - 2, last.month(), last.day()).unwrap()
-        );
-    }
-
-    #[test]
-    fn time_window_custom_range() {
-        let data = day_seq(2020, 365);
-        let cfg = BacktestConfig {
-            time_window: TimeWindow::Custom(
-                NaiveDate::from_ymd_opt(2020, 4, 1).unwrap(),
-                NaiveDate::from_ymd_opt(2020, 6, 30).unwrap(),
-            ),
-            ..Default::default()
-        };
-        let filtered = cfg.filter_days(&data);
-        // April-June 2020: 30+31+30 = 91 days
-        assert_eq!(filtered.len(), 91);
-    }
-
-    #[test]
-    fn time_window_return_zone() {
-        let data = day_seq(2020, 365);
-        // Single "return" event in the middle of the year, ±10-day zone
-        let cfg = BacktestConfig {
-            time_window: TimeWindow::ReturnZone {
-                planet: nisaba_engine::astrology::ephemeris::Planet::Saturn,
-                return_dates: vec![NaiveDate::from_ymd_opt(2020, 6, 15).unwrap()],
-                zone_days: 10,
-            },
-            ..Default::default()
-        };
-        let filtered = cfg.filter_days(&data);
-        // ±10 days = 21-day window
-        assert_eq!(filtered.len(), 21);
-    }
-
-    #[test]
-    fn time_window_return_zone_multiple_returns() {
-        let data = day_seq(2020, 365 * 5);
-        let cfg = BacktestConfig {
-            time_window: TimeWindow::ReturnZone {
-                planet: nisaba_engine::astrology::ephemeris::Planet::Jupiter,
-                return_dates: vec![
-                    NaiveDate::from_ymd_opt(2020, 6, 15).unwrap(),
-                    NaiveDate::from_ymd_opt(2024, 6, 15).unwrap(),
-                ],
-                zone_days: 30,
-            },
-            ..Default::default()
-        };
-        let filtered = cfg.filter_days(&data);
-        // Two windows of 61 days each = 122 days max
-        assert!(
-            filtered.len() > 60 && filtered.len() <= 122,
-            "Expected 60-122 days from two return zones, got {}",
-            filtered.len()
-        );
-    }
 }

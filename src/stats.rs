@@ -66,6 +66,45 @@ pub fn sharpe_ratio(daily_values: &[f64]) -> f64 {
     (mean / std_dev) * 252.0_f64.sqrt()
 }
 
+/// Compute Beta of a portfolio against a benchmark (SPY).
+/// Both slices must be of equal length (daily values).
+/// Returns 1.0 if insufficient data.
+pub fn beta(portfolio_values: &[f64], benchmark_values: &[f64]) -> f64 {
+    if portfolio_values.len() < 2 || portfolio_values.len() != benchmark_values.len() {
+        return 1.0;
+    }
+
+    let p_returns: Vec<f64> = portfolio_values
+        .windows(2)
+        .map(|w| (w[1] / w[0]).ln())
+        .collect();
+    let b_returns: Vec<f64> = benchmark_values
+        .windows(2)
+        .map(|w| (w[1] / w[0]).ln())
+        .collect();
+
+    let n = p_returns.len() as f64;
+    let b_mean = b_returns.iter().sum::<f64>() / n;
+    let p_mean = p_returns.iter().sum::<f64>() / n;
+
+    let covar: f64 = p_returns
+        .iter()
+        .zip(b_returns.iter())
+        .map(|(p, b)| (p - p_mean) * (b - b_mean))
+        .sum::<f64>() / n;
+
+    let b_var: f64 = b_returns
+        .iter()
+        .map(|b| (b - b_mean).powi(2))
+        .sum::<f64>() / n;
+
+    if b_var < 1e-12 {
+        return 1.0;
+    }
+
+    covar / b_var
+}
+
 /// Average holding period in calendar days from a list of (entry_date, exit_date) pairs.
 /// Returns 0.0 if no trades.
 pub fn avg_holding_days(trades: &[(NaiveDate, NaiveDate)]) -> f64 {

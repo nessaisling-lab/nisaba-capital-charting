@@ -1,0 +1,67 @@
+name: Nisaba CI/CD Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # 1. Functional & Unit Tests
+  test:
+    name: Functional Tests (Cargo Test)
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v3
+    - name: Set up Rust
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        toolchain: 1.80.0
+    - name: Run Tests
+      run: cargo test --all-features --workspace
+
+  # 2. Stability & Formatting (Linting/Clippy)
+  stability:
+    name: Stability Tests (Clippy & Fmt)
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v3
+    - name: Set up Rust
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        toolchain: 1.80.0
+        components: clippy, rustfmt
+    - name: Check Formatting
+      run: cargo fmt --all -- --check
+    - name: Run Clippy (Linter)
+      run: cargo clippy --all-features --workspace -- -D warnings
+
+  # 3. Security Check (Audit)
+  security:
+    name: Security Vulnerability Scan
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+    - name: Install cargo-audit
+      run: cargo install cargo-audit
+    - name: Run Audit
+      run: cargo audit
+
+  # 4. Release Build Check
+  release-check:
+    name: Release Build Check
+    needs: [test, stability, security]
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v3
+    - name: Set up Rust
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        toolchain: 1.80.0
+    - name: Build Dashboard (Release)
+      run: cargo build --release --bin dashboard
+    - name: Build Scraper & Sidecar (Release)
+      run: cargo build --release --bin scraper --bin sidecar

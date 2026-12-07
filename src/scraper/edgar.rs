@@ -33,7 +33,6 @@ pub async fn fetch_all_edgar(
         }
     }
 
-    let mut fetched = 0usize;
     let mut skipped_no_cik = 0usize;
     let mut tasks = Vec::new();
 

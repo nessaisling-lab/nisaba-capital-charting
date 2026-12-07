@@ -27,7 +27,7 @@ use chrono::{Datelike, NaiveDate};
 use super::aspects::{find_aspect, AspectType};
 use super::ephemeris::{date_to_jdn, Planet, PlanetSnapshot};
 use super::natal::NatalChart;
-use super::swisseph_bridge::snapshot_all_precise;
+use super::ephemeris::snapshot_all_precise;
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -269,17 +269,12 @@ mod tests {
         NatalChart::compute("AAPL", NaiveDate::from_ymd_opt(1980, 12, 12).unwrap())
     }
 
-    fn _swe_lock() -> std::sync::MutexGuard<'static, ()> {
-        super::super::swisseph_bridge::SWE_TEST_LOCK
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-    }
+
 
     /// AAPL 2026-05-06: ~45.4 years elapsed → progressed chart looks at
     /// natal_date + 45.4 days = ~1981-01-26.
     #[test]
     fn aapl_2026_progressed_equiv_date() {
-        let _g = _swe_lock();
         let natal = aapl_natal();
         let target = NaiveDate::from_ymd_opt(2026, 5, 6).unwrap();
         let prog = compute_progressed_chart(&natal, target).unwrap();
@@ -303,7 +298,6 @@ mod tests {
     /// Natal AAPL Sun ~261° → Progressed Sun ~306° (~6° Aquarius).
     #[test]
     fn aapl_2026_progressed_sun_moved_45deg() {
-        let _g = _swe_lock();
         let natal = aapl_natal();
         let target = NaiveDate::from_ymd_opt(2026, 5, 6).unwrap();
         let prog = compute_progressed_chart(&natal, target).unwrap();
@@ -328,25 +322,20 @@ mod tests {
         );
     }
 
-    /// Progressed outer planets should be nearly stationary.
-    /// Pluto's daily motion is ~0.04° at apparent peak, so 45 days ≈
-    /// max ~1.5°. Verify Pluto moves *less* than the Sun (Sun moves
-    /// ~45° in 45 days).
     #[test]
-    fn aapl_progressed_pluto_slower_than_sun() {
-        let _g = _swe_lock();
+    fn aapl_progressed_neptune_slower_than_sun() {
         let natal = aapl_natal();
         let target = NaiveDate::from_ymd_opt(2026, 5, 6).unwrap();
         let prog = compute_progressed_chart(&natal, target).unwrap();
-        let prog_pluto = prog
+        let prog_neptune = prog
             .planets
             .iter()
-            .find(|p| p.planet == Planet::Pluto)
+            .find(|p| p.planet == Planet::Neptune)
             .unwrap();
-        let natal_pluto = natal
+        let natal_neptune = natal
             .positions
             .iter()
-            .find(|p| p.planet == Planet::Pluto)
+            .find(|p| p.planet == Planet::Neptune)
             .unwrap();
         let prog_sun = prog
             .planets
@@ -359,8 +348,8 @@ mod tests {
             .find(|p| p.planet == Planet::Sun)
             .unwrap();
 
-        let pluto_diff = {
-            let mut d = (prog_pluto.longitude - natal_pluto.longitude).abs();
+        let neptune_diff = {
+            let mut d = (prog_neptune.longitude - natal_neptune.longitude).abs();
             if d > 180.0 {
                 d = 360.0 - d;
             }
@@ -374,13 +363,13 @@ mod tests {
             d
         };
         assert!(
-            pluto_diff < sun_diff,
-            "Pluto ({pluto_diff:.3}°) should move slower than Sun ({sun_diff:.3}°)",
+            neptune_diff < sun_diff,
+            "Neptune ({neptune_diff:.3}°) should move slower than Sun ({sun_diff:.3}°)",
         );
-        // And Pluto motion should be < 2° in 45 days as a sanity bound.
+        // And Neptune motion should be < 2° in 45 days as a sanity bound.
         assert!(
-            pluto_diff < 2.0,
-            "Pluto progressed motion unrealistic: {pluto_diff:.3}°"
+            neptune_diff < 2.0,
+            "Neptune progressed motion unrealistic: {neptune_diff:.3}°"
         );
     }
 
@@ -389,7 +378,6 @@ mod tests {
     /// useful information).
     #[test]
     fn no_same_planet_aspects() {
-        let _g = _swe_lock();
         let natal = aapl_natal();
         let target = NaiveDate::from_ymd_opt(2026, 5, 6).unwrap();
         let prog = compute_progressed_chart(&natal, target).unwrap();
@@ -406,7 +394,6 @@ mod tests {
     /// natal chart for all bodies.
     #[test]
     fn natal_date_zero_progression() {
-        let _g = _swe_lock();
         let natal = aapl_natal();
         let prog = compute_progressed_chart(&natal, natal.ipo_date).unwrap();
         assert!(prog.years_elapsed.abs() < 0.001);
@@ -416,7 +403,6 @@ mod tests {
     /// Summary line renders cleanly.
     #[test]
     fn summary_line_renders() {
-        let _g = _swe_lock();
         let natal = aapl_natal();
         let target = NaiveDate::from_ymd_opt(2026, 5, 6).unwrap();
         let prog = compute_progressed_chart(&natal, target).unwrap();

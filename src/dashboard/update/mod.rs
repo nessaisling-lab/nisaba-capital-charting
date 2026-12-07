@@ -249,6 +249,10 @@ impl Dashboard {
                             Message::PortfolioPnlLoaded,
                         ),
                         Task::perform(
+                            crate::db::fetch_portfolio_daily_values(Arc::clone(pool)),
+                            Message::PortfolioDailyValuesLoaded,
+                        ),
+                        Task::perform(
                             fetch_transactions(Arc::clone(pool)),
                             Message::TransactionsLoaded,
                         ),
@@ -690,6 +694,41 @@ impl Dashboard {
                 self.notifications.clear();
                 self.notification_history.clear();
                 self.notifications_drawer_open = false;
+                Task::none()
+            }
+
+            Message::ToggleAgentChatbox => {
+                self.agent_chatbox_open = !self.agent_chatbox_open;
+                Task::none()
+            }
+            Message::ToggleAgentChatboxDock => {
+                self.agent_chatbox_docked = !self.agent_chatbox_docked;
+                Task::none()
+            }
+            Message::AgentChatInput(value) => {
+                self.agent_chat_input = value;
+                Task::none()
+            }
+            Message::AgentChatSubmit => {
+                if !self.agent_chat_input.trim().is_empty() {
+                    let msg = self.agent_chat_input.trim().to_string();
+                    self.agent_chat_history.push(("user".to_string(), msg));
+                    self.agent_chat_input.clear();
+                    
+                    if !self.agent_vault_unlocked {
+                        if let Some(_) = crate::vault::get_key(crate::vault::Provider::Anthropic) {
+                            self.agent_vault_unlocked = true;
+                        } else {
+                            self.agent_chat_history.push((
+                                "agent".to_string(),
+                                "Missing API key in vault. Please add one in settings.".to_string(),
+                            ));
+                            return Task::none();
+                        }
+                    }
+                    
+                    // TODO: trigger agent inference here.
+                }
                 Task::none()
             }
 

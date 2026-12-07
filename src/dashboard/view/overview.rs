@@ -1,5 +1,5 @@
 use iced::widget::canvas::Canvas;
-use iced::widget::{column, container, row, rule, text, Column, Row, Space};
+use iced::widget::{checkbox, column, container, row, rule, text, Column, Row, Space};
 use iced::{Alignment, Element, Length};
 
 use super::shared::gutter_scroll;
@@ -50,29 +50,32 @@ impl Dashboard {
             None => (vec![], vec![], vec![], vec![]),
         };
 
-        let mut astro_markers: Vec<AstroMarker> = self
-            .lagrange_history
-            .iter()
-            .filter_map(|lh| {
-                let idx = visible_rows.iter().position(|r| r.date == lh.score_date)?;
-                let astro = lh.astro_score.unwrap_or(50.0);
-                if astro >= 75.0 {
-                    Some(AstroMarker {
-                        bar_index: idx,
-                        label: "★".to_string(),
-                        favorable: true,
-                    })
-                } else if astro <= 25.0 {
-                    Some(AstroMarker {
-                        bar_index: idx,
-                        label: "⚠".to_string(),
-                        favorable: false,
-                    })
-                } else {
-                    None
-                }
-            })
-            .collect();
+        let mut astro_markers: Vec<AstroMarker> = if self.show_chart_lagrange {
+            self.lagrange_history
+                .iter()
+                .filter_map(|lh| {
+                    let idx = visible_rows.iter().position(|r| r.date == lh.score_date)?;
+                    let astro = lh.astro_score.unwrap_or(50.0);
+                    if astro >= 75.0 {
+                        Some(AstroMarker {
+                            bar_index: idx,
+                            label: "★".to_string(),
+                            favorable: true,
+                        })
+                    } else if astro <= 25.0 {
+                        Some(AstroMarker {
+                            bar_index: idx,
+                            label: "⚠".to_string(),
+                            favorable: false,
+                        })
+                    } else {
+                        None
+                    }
+                })
+                .collect()
+        } else {
+            vec![]
+        };
 
         // Retrograde station markers (Rx = red, Direct = green)
         let planet_glyph = |p: &str| match p {
@@ -83,14 +86,16 @@ impl Dashboard {
             "Saturn" => "♄",
             _ => "?",
         };
-        for ev in &self.retrograde_events {
-            if let Some(idx) = visible_rows.iter().position(|r| r.date == ev.fetch_date) {
-                let is_direct = ev.station == "D";
-                astro_markers.push(AstroMarker {
-                    bar_index: idx,
-                    label: format!("{}{}", planet_glyph(&ev.planet), ev.station),
-                    favorable: is_direct,
-                });
+        if self.show_retrogrades {
+            for ev in &self.retrograde_events {
+                if let Some(idx) = visible_rows.iter().position(|r| r.date == ev.fetch_date) {
+                    let is_direct = ev.station == "D";
+                    astro_markers.push(AstroMarker {
+                        bar_index: idx,
+                        label: format!("{}{}", planet_glyph(&ev.planet), ev.station),
+                        favorable: is_direct,
+                    });
+                }
             }
         }
 
@@ -689,9 +694,25 @@ impl Dashboard {
         let macro_strip = self.build_macro_strip();
 
         // 1. Price Action Section
+        let chart_controls = row![
+            checkbox(self.show_retrogrades)
+                .label("Astrological Retrogrades (☿ Rx)")
+                .on_toggle(|_| Message::ToggleChartRetrogrades)
+                .size(16)
+                .text_size(theme::text_sm())
+                .spacing(5),
+            checkbox(self.show_chart_lagrange)
+                .label("Lagrange Extremes (★/⚠)")
+                .on_toggle(|_| Message::ToggleChartLagrange)
+                .size(16)
+                .text_size(theme::text_sm())
+                .spacing(5),
+        ]
+        .spacing(20);
+
         let price_section = column![
             editorial_heading("Price Action"),
-            timeframe_bar,
+            row![timeframe_bar, Space::new().width(Length::Fill), chart_controls].align_y(Alignment::Center),
             Space::new().height(Length::Fixed(theme::SPACE_SM)),
             chart,
         ];

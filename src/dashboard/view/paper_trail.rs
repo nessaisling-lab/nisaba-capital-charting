@@ -418,6 +418,7 @@ impl Dashboard {
             Canvas::new(EquityCurve {
                 portfolio_values: self.paper_daily_values.clone(),
                 spy_values: self.paper_spy_values.clone(),
+                return_zones: None,
             })
             .width(Length::Fill)
             .height(Length::Fixed(280.0)),

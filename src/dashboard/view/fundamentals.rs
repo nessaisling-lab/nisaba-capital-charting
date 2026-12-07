@@ -520,6 +520,7 @@ impl Dashboard {
                 };
                 r.push(
                     button(text(label).size(theme::text_base()))
+                        .padding([4, 8])
                         .on_press(Message::AgentSelected(persona)),
                 )
             },

@@ -13,4 +13,4 @@ pub mod progressions;
 pub mod returns;
 pub mod sabian;
 pub mod solar_return;
-pub mod swisseph_bridge;
+pub mod ephemeris_engine;

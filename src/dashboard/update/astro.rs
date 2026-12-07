@@ -189,6 +189,12 @@ pub(crate) fn handle(state: &mut Dashboard, message: &Message) -> Option<Task<Me
         }
         Message::ToggleChartRetrogrades => {
             state.show_retrogrades = !state.show_retrogrades;
+            state.price_chart_cache.clear();
+            Some(Task::none())
+        }
+        Message::ToggleChartLagrange => {
+            state.show_chart_lagrange = !state.show_chart_lagrange;
+            state.price_chart_cache.clear();
             Some(Task::none())
         }
         Message::SetChartSize(sz) => {

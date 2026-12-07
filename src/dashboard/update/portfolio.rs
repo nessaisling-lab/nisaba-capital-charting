@@ -22,6 +22,22 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
         }
         Message::PortfolioPnlLoaded(Err(_)) => Some(Task::none()),
 
+        Message::PortfolioDailyValuesLoaded(Ok((portfolio_vals, spy_vals))) => {
+            let sharpe = nisaba_engine::stats::sharpe_ratio(&portfolio_vals);
+            let max_dd = nisaba_engine::stats::max_drawdown_pct(&portfolio_vals);
+            let b = nisaba_engine::stats::beta(&portfolio_vals, &spy_vals);
+            state.portfolio_metrics = crate::state::PortfolioMetrics {
+                sharpe_ratio: sharpe,
+                max_drawdown: -max_dd, // Store as a negative or positive display, max_dd is positive, conventionally shown negative or positive
+                beta: b,
+            };
+            Some(Task::none())
+        }
+        Message::PortfolioDailyValuesLoaded(Err(e)) => {
+            eprintln!("Failed to load daily values for portfolio: {e}");
+            Some(Task::none())
+        }
+
         Message::ImportWatchlistToPortfolio => {
             if let Some(pool) = &state.pool {
                 let tickers = state.watchlist_tickers_list.clone();
@@ -236,7 +252,7 @@ pub(crate) fn handle(state: &mut Dashboard, message: Message) -> Option<Task<Mes
                         macd,
                         macd_prev,
                         sma50,
-                        lagrange_score: None, // not available in backtest context
+                        lagrange_score: r.lagrange_score,
                     }
                 })
                 .collect();

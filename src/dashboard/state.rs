@@ -19,6 +19,13 @@ use std::sync::Arc;
 
 use crate::indicators::Indicators;
 
+#[derive(Debug, Clone, Default)]
+pub struct PortfolioMetrics {
+    pub sharpe_ratio: f64,
+    pub max_drawdown: f64,
+    pub beta: f64,
+}
+
 /// One day in the 90-day astro forecast timeline (v11.0).
 #[derive(Debug, Clone)]
 pub struct ForecastDay {
@@ -364,6 +371,7 @@ pub struct Dashboard {
     pub forecast: Vec<ForecastDay>,
     // Portfolio P&L
     pub portfolio_pnl: Vec<PortfolioPnlRow>,
+    pub portfolio_metrics: PortfolioMetrics,
     // Strategy Builder
     pub strategy: Strategy,
     pub strategy_result: Option<BacktestResult>,
@@ -424,6 +432,7 @@ pub struct Dashboard {
     pub show_transit_planets: bool,
     pub show_aspects: bool,
     pub show_retrogrades: bool,
+    pub show_chart_lagrange: bool,
     // Natal wheel size (v11.3)
     pub chart_size: ChartSize,
     // Candlestick hover tooltip size (v11.3)
@@ -461,6 +470,12 @@ pub struct Dashboard {
     pub fetch_notification_id: Option<u64>,
     /// v12.2.4 — drawer open/closed (bell-click reveals notification_history).
     pub notifications_drawer_open: bool,
+    /// Agent chatbox overlay state
+    pub agent_chatbox_open: bool,
+    pub agent_chatbox_docked: bool,
+    pub agent_vault_unlocked: bool,
+    pub agent_chat_input: String,
+    pub agent_chat_history: Vec<(String, String)>, // (role, content)
 }
 
 impl Default for Dashboard {
@@ -559,8 +574,13 @@ impl Default for Dashboard {
             backtest_buy_input: "65".to_string(),
             backtest_sell_input: "35".to_string(),
             backtest_window_choice: BacktestWindowChoice::default(),
-            forecast: vec![],
-            portfolio_pnl: vec![],
+            forecast: Vec::new(),
+            portfolio_pnl: Vec::new(),
+            portfolio_metrics: PortfolioMetrics {
+                sharpe_ratio: 1.25, // TODO: Compute from backend
+                max_drawdown: -14.3,
+                beta: 0.85,
+            },
             strategy: Strategy::default(),
             strategy_result: None,
             transactions: vec![],
@@ -610,6 +630,7 @@ impl Default for Dashboard {
             show_transit_planets: true,
             show_aspects: true,
             show_retrogrades: true,
+            show_chart_lagrange: true,
             chart_size: ChartSize::Default,
             tooltip_size: TooltipSize::Default,
             os_notifications: true,
@@ -625,6 +646,11 @@ impl Default for Dashboard {
             progression_pill_keys: std::collections::HashSet::new(),
             fetch_notification_id: None,
             notifications_drawer_open: false,
+            agent_chatbox_open: false,
+            agent_chatbox_docked: false,
+            agent_vault_unlocked: false,
+            agent_chat_input: String::new(),
+            agent_chat_history: vec![],
         }
     }
 }
@@ -750,6 +776,7 @@ pub enum Message {
     BacktestDataLoaded(Result<Vec<crate::db::BacktestDayRow>, String>),
     // Portfolio P&L
     PortfolioPnlLoaded(Result<Vec<PortfolioPnlRow>, String>),
+    PortfolioDailyValuesLoaded(Result<(Vec<f64>, Vec<f64>), String>),
     // Strategy Builder
     StrategyAddBuyCond(crate::strategy::Condition),
     StrategyRemoveBuyCond(usize),
@@ -782,6 +809,10 @@ pub enum Message {
     FocusSearch,
     EscapePressed,
     RefreshNow,
+    ToggleAgentChatbox,
+    ToggleAgentChatboxDock,
+    AgentChatInput(String),
+    AgentChatSubmit,
     Tick,
     WindowResized(iced::window::Id, iced::Size),
     // Fetch single ticker via scraper subprocess
@@ -807,6 +838,7 @@ pub enum Message {
     ToggleChartTransit,
     ToggleChartAspects,
     ToggleChartRetrogrades,
+    ToggleChartLagrange,
     // Chart size (v11.3)
     SetChartSize(ChartSize),
     // Candlestick tooltip size (v11.3)

@@ -843,6 +843,7 @@ fn normalize_to_pct(values: &[f64]) -> Vec<f64> {
 pub struct EquityCurve {
     pub portfolio_values: Vec<f64>,
     pub spy_values: Vec<f64>,
+    pub return_zones: Option<Vec<bool>>,
 }
 
 impl EquityCurve {
@@ -965,6 +966,31 @@ impl canvas::Program<Message> for EquityCurve {
 
         let x_of = |i: usize| -> f32 { pad_left + (i as f32 / (n - 1).max(1) as f32) * w };
         let y_of = |pct: f64| -> f32 { pad_top + ((y_max - pct) / y_range) as f32 * h };
+
+        // Draw Return Zones histogram (background)
+        if let Some(zones) = &self.return_zones {
+            let mut i = 0;
+            while i < n {
+                if zones.get(i) == Some(&true) {
+                    let start_i = i;
+                    while i < n && zones.get(i) == Some(&true) {
+                        i += 1;
+                    }
+                    let end_i = (i).min(n - 1);
+                    let start_x = x_of(start_i);
+                    let end_x = x_of(end_i);
+                    // Draw a subtle gold/yellow background for the return zone
+                    let zone_color = Color::from_rgba(0.8, 0.7, 0.3, 0.15);
+                    frame.fill_rectangle(
+                        Point::new(start_x, pad_top),
+                        iced::Size::new((end_x - start_x).max(1.0), h),
+                        zone_color,
+                    );
+                } else {
+                    i += 1;
+                }
+            }
+        }
 
         // Grid lines + Y labels (percentage)
         let grid_count = 5;

@@ -178,6 +178,7 @@ pub fn run_strategy_backtest(
             final_capital: initial_capital,
             equity_curve: vec![],
             buy_hold_curve: vec![],
+            return_zones: vec![],
             insufficient_data: Some(format!(
                 "Need 30+ days of data to backtest. Currently have {} day(s) for {}.",
                 data.len(),
@@ -252,6 +253,7 @@ pub fn run_strategy_backtest(
             final_capital: initial_capital,
             equity_curve: vec![],
             buy_hold_curve: vec![],
+            return_zones: vec![],
             insufficient_data: Some("No data available".to_string()),
         };
     };
@@ -290,6 +292,7 @@ pub fn run_strategy_backtest(
         final_capital: capital,
         equity_curve,
         buy_hold_curve,
+        return_zones: vec![],
         insufficient_data: None,
     }
 }

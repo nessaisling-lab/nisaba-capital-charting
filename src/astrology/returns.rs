@@ -28,7 +28,7 @@ use chrono::{Datelike, NaiveDate};
 
 use super::ephemeris::{date_to_jdn, Planet};
 use super::natal::NatalChart;
-use super::swisseph_bridge::calc_planet_longitude_for_search;
+use super::ephemeris::calc_planet_longitude_for_search;
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -267,20 +267,12 @@ mod tests {
         NatalChart::compute("AAPL", NaiveDate::from_ymd_opt(1980, 12, 12).unwrap())
     }
 
-    fn _swe_lock() -> std::sync::MutexGuard<'static, ()> {
-        // Use `unwrap_or_else` so a panic in a previous test doesn't
-        // poison this one — the mutex serializes Swiss Eph C calls;
-        // it doesn't protect data integrity.
-        super::super::swisseph_bridge::SWE_TEST_LOCK
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-    }
+
 
     /// Saturn return: ~29.5y cycle. AAPL IPO'd 1980 — first Saturn return
     /// should fall around 2010.
     #[test]
     fn aapl_saturn_first_return_around_2010() {
-        let _g = _swe_lock();
         let natal = aapl_natal();
         let events = saturn_returns(&natal, 50).unwrap();
         assert!(
@@ -306,7 +298,6 @@ mod tests {
     /// around 1992, 2004, 2016, 2028.
     #[test]
     fn aapl_jupiter_returns_every_12_years() {
-        let _g = _swe_lock();
         let natal = aapl_natal();
         let events = jupiter_returns(&natal, 50).unwrap();
         assert!(
@@ -328,7 +319,6 @@ mod tests {
     /// tolerance) — bisection convergence sanity check.
     #[test]
     fn return_events_converge_tightly() {
-        let _g = _swe_lock();
         let natal = aapl_natal();
         let events = jupiter_returns(&natal, 30).unwrap();
         for ev in &events {

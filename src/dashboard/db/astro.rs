@@ -164,6 +164,7 @@ pub struct BacktestDayRow {
     pub date: chrono::NaiveDate,
     pub close: rust_decimal::Decimal,
     pub astro_score: f64,
+    pub lagrange_score: Option<f64>,
 }
 
 /// Fetch joined price + astro data for a ticker, ordered by date ascending.
@@ -172,9 +173,10 @@ pub async fn fetch_backtest_data(
     ticker: String,
 ) -> Result<Vec<BacktestDayRow>, String> {
     sqlx::query_as::<_, BacktestDayRow>(
-        "SELECT p.date, p.close, a.astro_score
+        "SELECT p.date, p.close, a.astro_score, lh.score AS lagrange_score
          FROM price_data p
          INNER JOIN astro_scores a ON a.ticker = p.ticker AND a.score_date = p.date
+         LEFT JOIN lagrange_history lh ON lh.ticker = p.ticker AND lh.score_date = p.date
          WHERE p.ticker = $1 AND a.astro_score IS NOT NULL
          ORDER BY p.date ASC",
     )

@@ -7,8 +7,11 @@ v13.1 closed 8 sub-items. v13.2 polish carryovers + new wave to follow.
 ### Recent Milestones (Completed by Google Antigravity)
 - **Infrastructure:** Deferred Docker containerization implemented (`Dockerfile`, `docker-compose.yml`).
 - **CI/CD:** GitHub Actions workflows (`.github/workflows/ci.yml`) added for Functional Tests, Stability (Clippy/Fmt), Security (Audit), and Release Checks.
-- **Data Integrity:** Refactored SQL `ON CONFLICT` constraints in `prices.rs` and `tiingo.rs` to fix intraday price staleness issues via `DO UPDATE SET`.
-- **UI/UX Polishing:** Converted fixed width constraints to responsive `FillPortion` across Portfolio, Astrology, and Research tabs, resolving text overlap and wrapping bugs.
+- **Data Integrity:** Refactored SQL `ON CONFLICT` constraints in `prices.rs` and `tiingo.rs` to fix intraday price staleness issues via `DO UPDATE SET`. Expanded Alpha Vantage historical fetch to 20 years (`outputsize=full`).
+- **UI/UX Polishing:** Converted fixed width constraints to responsive `FillPortion` across Portfolio, Astrology, and Research tabs, resolving text overlap and dropbox overflow bugs. Added distinct button paddings across the interface.
+- **Phase 4 Portfolio Analytics (Completed):** Fully implemented mathematical algorithms (Sharpe Ratio, Max Drawdown, Beta) connecting transaction histories with historical pricing matrices, replacing static mocks with live calculations.
+
+*All Recent Milestones were autonomously completed, tested, and documented by Google Antigravity.*
 
 ### Carryover into v13.2
 - **Compact_nav font-scale-aware gutter** — v13.1.7's static 16px right padding works at Default+ but at Compact size icons still overflow. Real fix needs dynamic padding tied to `theme::font_scale()`.

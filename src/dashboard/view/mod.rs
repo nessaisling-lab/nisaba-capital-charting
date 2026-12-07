@@ -8,6 +8,7 @@ mod research;
 mod settings;
 pub(crate) mod shared;
 mod universe;
+pub(crate) mod agent_chat;
 
 use iced::widget::{
     button, column, container, mouse_area, pick_list, row, scrollable, stack, text, text_input,
@@ -398,7 +399,8 @@ impl Dashboard {
         // v12.2.4 — drawer overlay layered above base_view via stack!.
         // Anchored top-right under the bell icon. Position fixed so it
         // floats over content without affecting layout.
-        let main_view: Element<'_, Message> = if self.notifications_drawer_open {
+        let mut main_stack = stack![base_view];
+        if self.notifications_drawer_open {
             let drawer = crate::notifications::render_drawer(&self.notification_history);
             let drawer_anchored = container(drawer)
                 .width(Length::Fill)
@@ -410,13 +412,43 @@ impl Dashboard {
                     bottom: 0.0,
                     left: 0.0,
                 });
-            stack![base_view, drawer_anchored]
+            main_stack = main_stack.push(drawer_anchored);
+        }
+        
+        if self.agent_chatbox_open {
+            let overlay = agent_chat::agent_chatbox(self);
+            let padding = if self.agent_chatbox_docked {
+                iced::Padding {
+                    top: 0.0,
+                    right: 0.0,
+                    bottom: 0.0,
+                    left: 0.0,
+                }
+            } else {
+                iced::Padding {
+                    top: 60.0,
+                    right: 20.0,
+                    bottom: 20.0,
+                    left: 0.0,
+                }
+            };
+
+            let chatbox_anchored = container(overlay)
                 .width(Length::Fill)
-                .height(Length::Fill)
-                .into()
-        } else {
-            base_view
-        };
+                .align_x(iced::alignment::Horizontal::Right)
+                .align_y(if self.agent_chatbox_docked {
+                    iced::alignment::Vertical::Top
+                } else {
+                    iced::alignment::Vertical::Bottom
+                })
+                .padding(padding);
+            main_stack = main_stack.push(chatbox_anchored);
+        }
+
+        let main_view: Element<'_, Message> = main_stack
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into();
 
         // ── Toast overlay ──────────────────────────────────────
         if self.toasts.is_empty() {

@@ -628,16 +628,19 @@ impl Dashboard {
                 .key_transits
                 .iter()
                 .map(|t| {
-                    row![
-                        text(&t.transit_desc)
-                            .size(theme::text_sm())
-                            .width(Length::FillPortion(2)),
-                        text(&t.strength)
-                            .size(theme::text_xs())
-                            .width(Length::FillPortion(1)),
+                    column![
+                        row![
+                            text(&t.transit_desc)
+                                .size(theme::text_sm())
+                                .font(font::DISPLAY),
+                            Space::new().width(Length::Fixed(8.0)),
+                            text(format!("({})", t.strength))
+                                .size(theme::text_xs())
+                                .color(theme::ZONE_NEUTRAL),
+                        ].align_y(Alignment::Center),
                         text(&t.financial_implication)
                             .size(theme::text_xs())
-                            .width(Length::FillPortion(3)),
+                            .width(Length::Fill),
                     ]
                     .spacing(8)
                     .into()
@@ -687,8 +690,9 @@ impl Dashboard {
                 Message::SetBacktestWindowChoice,
             )
             .text_size(theme::text_sm())
-            .width(Length::FillPortion(1)),
+            .width(Length::Shrink),
             button(text("Run Backtest").size(theme::text_sm()))
+                .padding([6, 12])
                 .on_press(Message::RunBacktest),
         ].spacing(12).align_y(Alignment::Center);
 
@@ -810,6 +814,7 @@ impl Dashboard {
                     let equity_chart = Canvas::new(EquityCurve {
                         portfolio_values: bt.equity_curve.iter().map(|(_, v)| *v).collect(),
                         spy_values: bt.buy_hold_curve.iter().map(|(_, v)| *v).collect(),
+                        return_zones: Some(bt.return_zones.clone()),
                     })
                     .width(Length::Fill)
                     .height(Length::Fixed(150.0));
@@ -887,31 +892,39 @@ impl Dashboard {
 
             let buy_add = column![
                 row![
-                    button(text("+Astro>70").size(theme::text_sm()))
+                    button(text("+Astro>70").size(theme::text_sm())).padding([4, 8])
                         .on_press(Message::StrategyAddBuyCond(Condition::AstroAbove(70.0))),
-                    button(text("+RSI<70").size(theme::text_sm()))
+                    button(text("+RSI<70").size(theme::text_sm())).padding([4, 8])
                         .on_press(Message::StrategyAddBuyCond(Condition::RsiBelow(70.0))),
+                    button(text("+Lagrange>75").size(theme::text_sm())).padding([4, 8])
+                        .on_press(Message::StrategyAddBuyCond(Condition::LagrangeAbove(75.0))),
                 ].spacing(4),
                 row![
-                    button(text("+Astro>80").size(theme::text_sm()))
+                    button(text("+Astro>80").size(theme::text_sm())).padding([4, 8])
                         .on_press(Message::StrategyAddBuyCond(Condition::AstroAbove(80.0))),
-                    button(text("+P>SMA50").size(theme::text_sm()))
+                    button(text("+P>SMA50").size(theme::text_sm())).padding([4, 8])
                         .on_press(Message::StrategyAddBuyCond(Condition::PriceAboveSma50)),
+                    button(text("+Lagrange>80").size(theme::text_sm())).padding([4, 8])
+                        .on_press(Message::StrategyAddBuyCond(Condition::LagrangeAbove(80.0))),
                 ].spacing(4),
             ].spacing(4);
 
             let sell_add = column![
                 row![
-                    button(text("+Astro<30").size(theme::text_sm()))
+                    button(text("+Astro<30").size(theme::text_sm())).padding([4, 8])
                         .on_press(Message::StrategyAddSellCond(Condition::AstroBelow(30.0))),
-                    button(text("+RSI>80").size(theme::text_sm()))
+                    button(text("+RSI>80").size(theme::text_sm())).padding([4, 8])
                         .on_press(Message::StrategyAddSellCond(Condition::RsiAbove(80.0))),
+                    button(text("+Lagrange<40").size(theme::text_sm())).padding([4, 8])
+                        .on_press(Message::StrategyAddSellCond(Condition::LagrangeBelow(40.0))),
                 ].spacing(4),
                 row![
-                    button(text("+Astro<20").size(theme::text_sm()))
+                    button(text("+Astro<20").size(theme::text_sm())).padding([4, 8])
                         .on_press(Message::StrategyAddSellCond(Condition::AstroBelow(20.0))),
-                    button(text("+P<SMA50").size(theme::text_sm()))
+                    button(text("+P<SMA50").size(theme::text_sm())).padding([4, 8])
                         .on_press(Message::StrategyAddSellCond(Condition::PriceBelowSma50)),
+                    button(text("+Lagrange<30").size(theme::text_sm())).padding([4, 8])
+                        .on_press(Message::StrategyAddSellCond(Condition::LagrangeBelow(30.0))),
                 ].spacing(4),
             ].spacing(4);
 
@@ -930,6 +943,7 @@ impl Dashboard {
                 Column::with_children(sell_conds).spacing(2),
                 sell_add,
                 button(text("Run Strategy Backtest").size(theme::text_sm()))
+                    .padding([8, 16])
                     .on_press(Message::RunStrategy),
             ]
             .spacing(6);
@@ -960,6 +974,17 @@ impl Dashboard {
                         ]
                         .spacing(12),
                     );
+
+                    let equity_chart = Canvas::new(EquityCurve {
+                        portfolio_values: sr.equity_curve.iter().map(|(_, v)| *v).collect(),
+                        spy_values: sr.buy_hold_curve.iter().map(|(_, v)| *v).collect(),
+                        return_zones: None,
+                    })
+                    .width(Length::Fill)
+                    .height(Length::Fixed(150.0));
+
+                    strat_col = strat_col.push(Space::new().height(Length::Fixed(8.0)));
+                    strat_col = strat_col.push(equity_chart);
                 }
             }
 

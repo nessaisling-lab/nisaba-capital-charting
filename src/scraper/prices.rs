@@ -125,11 +125,11 @@ async fn fetch_av(
          ?function=TIME_SERIES_DAILY\
          &symbol={ticker}\
          &apikey={api_key}\
-         &outputsize=compact"
+         &outputsize=full"
     );
 
     let mut body: serde_json::Value = serde_json::Value::Null;
-    for attempt in 0..2 {
+    for _attempt in 0..2 {
         let response = client
             .get(&url)
             .send()

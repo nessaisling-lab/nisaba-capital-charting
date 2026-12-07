@@ -32,11 +32,14 @@ anyhow = "1"
 open = "5"
 notify-rust = "4"
 roxmltree = "0.20"
-swiss-eph = { version = "0.2", features = ["embedded-ephe"] }
+vsop87 = "3.0.0"
 rfd = "0.15"
 csv = "1"
 feed-rs = "2"
 bytemuck = { version = "1", features = ["derive"] }
+ureq = { version = "2", default-features = false, features = ["tls"] }
+chrono-tz = { version = "0.10", features = ["serde"] }
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 
 # Wave 8 — sidecar HTTP API
 axum = "0.7"

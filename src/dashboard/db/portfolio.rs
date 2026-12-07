@@ -365,3 +365,56 @@ pub async fn toggle_favorite(pool: Arc<PgPool>, ticker: String) -> Result<Vec<St
     }
     fetch_favorites(pool).await
 }
+
+// ---------------------------------------------------------------------------
+// Historical Analytics
+// ---------------------------------------------------------------------------
+
+/// Computes historical daily portfolio values from transaction logs.
+pub async fn fetch_portfolio_daily_values(pool: Arc<PgPool>) -> Result<(Vec<f64>, Vec<f64>), String> {
+    let rows: Vec<(f64,)> = sqlx::query_as(
+        "WITH daily_shares AS (
+             SELECT 
+                 t.trade_date,
+                 t.ticker,
+                 SUM(CASE WHEN t.action = 'BUY' THEN t.shares ELSE -t.shares END) OVER (PARTITION BY t.ticker ORDER BY t.trade_date) as total_shares
+             FROM transactions t
+         ),
+         dates AS (
+             SELECT DISTINCT date FROM price_data WHERE date >= (SELECT COALESCE(MIN(trade_date), CURRENT_DATE) FROM transactions)
+         )
+         SELECT 
+             COALESCE(
+                 (SELECT SUM(ds.total_shares * pd.close)
+                  FROM (
+                      SELECT ticker, total_shares,
+                             ROW_NUMBER() OVER(PARTITION BY ticker ORDER BY trade_date DESC) as rn
+                      FROM daily_shares WHERE trade_date <= d.date
+                  ) ds
+                  JOIN price_data pd ON pd.ticker = ds.ticker AND pd.date = d.date
+                  WHERE ds.rn = 1),
+                 0
+             )::FLOAT8 AS total_value
+         FROM dates d
+         ORDER BY d.date DESC"
+    )
+    .fetch_all(pool.as_ref())
+    .await
+    .unwrap_or_default();
+
+    let portfolio_values: Vec<f64> = rows.into_iter().rev().map(|r| r.0).collect();
+
+    let spy_rows: Vec<(f64,)> = sqlx::query_as(
+        "SELECT close::FLOAT8 FROM price_data
+         WHERE ticker = 'SPY'
+           AND date >= (SELECT COALESCE(MIN(trade_date), CURRENT_DATE) FROM transactions)
+         ORDER BY date DESC"
+    )
+    .fetch_all(pool.as_ref())
+    .await
+    .unwrap_or_default();
+
+    let spy_values: Vec<f64> = spy_rows.into_iter().rev().map(|r| r.0).collect();
+
+    Ok((portfolio_values, spy_values))
+}

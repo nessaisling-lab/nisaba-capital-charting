@@ -4,7 +4,7 @@ use nisaba_engine::astrology::interpretation::{generate_horoscope, horoscope_to_
 use nisaba_engine::astrology::natal::{
     aspects_to_json, compute_transit_score, patterns_to_json, NatalChart,
 };
-use nisaba_engine::astrology::swisseph_bridge::{
+use nisaba_engine::astrology::ephemeris::{
     compute_houses_nyse, longitude_speed, snapshot_all_precise,
 };
 use std::sync::Arc;

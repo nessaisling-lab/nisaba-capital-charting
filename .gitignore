@@ -83,3 +83,7 @@ lcov.info
 pgdata/
 *.dump
 *.sql.bak
+
+# Video review frames and downloaded font archives (scratch; fonts live extracted in assets/fonts)
+frames/
+*.zip

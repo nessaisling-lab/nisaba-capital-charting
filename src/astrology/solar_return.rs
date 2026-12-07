@@ -20,7 +20,7 @@ use chrono::{Datelike, NaiveDate};
 use super::aspects::{find_aspect, AspectType};
 use super::ephemeris::{date_to_jdn, longitude_to_sign, Planet, PlanetSnapshot};
 use super::natal::NatalChart;
-use super::swisseph_bridge::{
+use super::ephemeris::{
     calc_sun_longitude_for_search, compute_houses_nyse, snapshot_all_precise,
 };
 
@@ -200,19 +200,10 @@ mod tests {
         NatalChart::compute("AAPL", NaiveDate::from_ymd_opt(1980, 12, 12).unwrap())
     }
 
-    /// Wave 9.A1 — Swiss Ephemeris C library uses global mutable state, so
-    /// concurrent test runs corrupt each other. Reuse the bridge's test lock.
-    fn _swe_lock() -> std::sync::MutexGuard<'static, ()> {
-        super::super::swisseph_bridge::SWE_TEST_LOCK
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-    }
-
     /// AAPL Sun is at 21° Sagittarius (~261°). Its 2026 Solar Return
     /// should fall on or very near 2026-12-12.
     #[test]
     fn aapl_2026_return_near_birthday() {
-        let _g = _swe_lock();
         let natal = aapl_natal();
         let sr = compute_solar_return(&natal, 2026).expect("SR compute failed");
         assert_eq!(sr.return_year, 2026);
@@ -232,7 +223,6 @@ mod tests {
     /// longitude within < 0.001° (our search tolerance).
     #[test]
     fn aapl_2026_return_sun_matches_natal() {
-        let _g = _swe_lock();
         let natal = aapl_natal();
         let sr = compute_solar_return(&natal, 2026).unwrap();
         let natal_sun = natal
@@ -257,7 +247,6 @@ mod tests {
     /// Multiple consecutive SRs should be ~365.25 days apart.
     #[test]
     fn consecutive_sr_one_year_apart() {
-        let _g = _swe_lock();
         let natal = aapl_natal();
         let sr1 = compute_solar_return(&natal, 2025).unwrap();
         let sr2 = compute_solar_return(&natal, 2026).unwrap();
